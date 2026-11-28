@@ -17,30 +17,17 @@ namespace Harmony
 			module = assembly.DefineDynamicModule("HarmonyDTFModule" + counter);
 		}
 
+		static readonly Type[] DefineDynamicAssemblyParamTypes = { typeof(AssemblyName), typeof(AssemblyBuilderAccess) };
+		static readonly MethodInfo DefineDynamicAssemblyMethod =
+			typeof(AssemblyBuilder).GetMethod("DefineDynamicAssembly", BindingFlags.Public | BindingFlags.Static, null, DefineDynamicAssemblyParamTypes, null)
+			?? typeof(AppDomain).GetMethod("DefineDynamicAssembly", BindingFlags.Public | BindingFlags.Instance, null, DefineDynamicAssemblyParamTypes, null);
+
 		// AppDomain.DefineDynamicAssembly does not exist on CoreCLR, and AssemblyBuilder.DefineDynamicAssembly
-		// does not exist on older Mono, so probe for either at runtime.
+		// does not exist on older Mono, so probe for either once at runtime.
 		static AssemblyBuilder DefineDynamicAssembly(AssemblyName name)
 		{
-			var assemblyBuilderMethod = typeof(AssemblyBuilder).GetMethod(
-				"DefineDynamicAssembly",
-				BindingFlags.Public | BindingFlags.Static,
-				null,
-				new[] { typeof(AssemblyName), typeof(AssemblyBuilderAccess) },
-				null
-			);
-			if (assemblyBuilderMethod != null)
-			{
-				return (AssemblyBuilder)assemblyBuilderMethod.Invoke(null, new object[] { name, AssemblyBuilderAccess.Run });
-			}
-
-			var appDomainMethod = typeof(AppDomain).GetMethod(
-				"DefineDynamicAssembly",
-				BindingFlags.Public | BindingFlags.Instance,
-				null,
-				new[] { typeof(AssemblyName), typeof(AssemblyBuilderAccess) },
-				null
-			);
-			return (AssemblyBuilder)appDomainMethod.Invoke(AppDomain.CurrentDomain, new object[] { name, AssemblyBuilderAccess.Run });
+			var target = DefineDynamicAssemblyMethod.IsStatic ? null : AppDomain.CurrentDomain;
+			return (AssemblyBuilder)DefineDynamicAssemblyMethod.Invoke(target, new object[] { name, AssemblyBuilderAccess.Run });
 		}
 
 		public Type CreateDelegateType(MethodInfo method)
