@@ -1,9 +1,6 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
-#if NET
-using System.Runtime.Loader;
-#endif
 using HarmonyLib;
 using ModTek.Common.Globals;
 using ModTek.Common.Logging;
@@ -33,7 +30,6 @@ internal static class ShimInjectorPatches
         }
 
         var harmony = new HarmonyLib.Harmony("ModTekPreloader.Harmony12X");
-#if NETFRAMEWORK
         if (IsMono)
         {
             harmony.PatchAll(typeof(AssemblyLoadPatches));
@@ -53,19 +49,9 @@ internal static class ShimInjectorPatches
                 harmony.PatchAll(typeof(MicrosoftRuntimeAssemblyLocationPatch));
             }
         }
-#else
-        harmony.PatchAll(typeof(AssemblyLoadPatches));
-        if (Config.Instance.Harmony12XFakeAssemblyLocationEnabled)
-        {
-            harmony.PatchAll(typeof(AssemblyLocationPatch));
-        }
-#endif
-        AssemblyOriginalPathTracker.SetupAssemblyResolve();
     }
 
-#if NETFRAMEWORK
     private static readonly bool IsMono = Type.GetType("Mono.Runtime") != null;
-#endif
 
     private static void InjectPath(ref string assemblyFile)
     {
@@ -81,13 +67,6 @@ internal static class ShimInjectorPatches
             {
                 return;
             }
-#if NET
-            // never shim the preloader's own dependencies
-            if (assemblyFile.StartsWith(Paths.ModTekLibDirectory))
-            {
-                return;
-            }
-#endif
 
             AssemblyOriginalPathTracker.AddAssemblyPathsInSameDirectory(assemblyFile);
             _shimInjector.InjectShimIfNecessary(ref assemblyFile);
@@ -111,7 +90,6 @@ internal static class ShimInjectorPatches
     // nesting avoids this being loaded by Utilities.BuildExtensionMethodCacheForType
     private static class AssemblyLoadPatches
     {
-#if NETFRAMEWORK
         [HarmonyPatch(typeof(Assembly), nameof(Assembly.LoadFrom), typeof(string), typeof(bool))]
         [HarmonyPrefix]
         private static void LoadFrom_Prefix(ref string assemblyFile)
@@ -140,59 +118,8 @@ internal static class ShimInjectorPatches
                 Logger.Main.Log("Exception injecting shim: " + e);
             }
         }
-#else
-        [HarmonyPatch(typeof(Assembly), nameof(Assembly.LoadFrom), typeof(string))]
-        [HarmonyPrefix]
-        private static void LoadFrom_Prefix(ref string assemblyFile)
-        {
-            InjectPath(ref assemblyFile);
-        }
-
-        [HarmonyPatch(typeof(Assembly), nameof(Assembly.LoadFile), typeof(string))]
-        [HarmonyPrefix]
-        private static void LoadFile_Prefix(ref string path)
-        {
-            InjectPath(ref path);
-        }
-
-        [HarmonyPatch(typeof(AssemblyLoadContext), nameof(AssemblyLoadContext.LoadFromAssemblyPath))]
-        [HarmonyPrefix]
-        private static void LoadFromAssemblyPath_Prefix(ref string assemblyPath)
-        {
-            InjectPath(ref assemblyPath);
-        }
-
-        [HarmonyPatch(typeof(Assembly), nameof(Assembly.Load), typeof(byte[]))]
-        [HarmonyPrefix]
-        private static void LoadBytes_Prefix(ref byte[] rawAssembly)
-        {
-            try
-            {
-                _shimInjector.InjectShimIfNecessary(ref rawAssembly);
-            }
-            catch (Exception e)
-            {
-                Logger.Main.Log("Exception injecting shim: " + e);
-            }
-        }
-
-        [HarmonyPatch(typeof(Assembly), nameof(Assembly.Load), typeof(byte[]), typeof(byte[]))]
-        [HarmonyPrefix]
-        private static void LoadBytesWithSymbols_Prefix(ref byte[] rawAssembly)
-        {
-            try
-            {
-                _shimInjector.InjectShimIfNecessary(ref rawAssembly);
-            }
-            catch (Exception e)
-            {
-                Logger.Main.Log("Exception injecting shim: " + e);
-            }
-        }
-#endif
     }
 
-#if NETFRAMEWORK
     // Microsoft's CLR has no Assembly.LoadFrom(string, bool) or AppDomain.LoadAssembly* overloads
     private static class MicrosoftAssemblyLoadPatches
     {
@@ -203,9 +130,7 @@ internal static class ShimInjectorPatches
             InjectPath(ref assemblyFile);
         }
     }
-#endif
 
-#if NETFRAMEWORK
     // Microsoft's CLR RuntimeAssembly overrides Assembly.Location, so the base patch alone has no effect there
     private static class MicrosoftRuntimeAssemblyLocationPatch
     {
@@ -222,11 +147,9 @@ internal static class ShimInjectorPatches
             return FakeLocation(__instance, ref __result);
         }
     }
-#endif
 
     private static class AssemblyLocationPatch
     {
-#if NETFRAMEWORK
         // allow mods to think they are still loaded from their original location
         // hopefully doesn't mess up dnSpy
         [HarmonyPatch(typeof(Assembly), nameof(Assembly.Location), MethodType.Getter)]
@@ -235,21 +158,5 @@ internal static class ShimInjectorPatches
         {
             return FakeLocation(__instance, ref __result);
         }
-#else
-        // on CoreCLR the getter that actually runs is RuntimeAssembly's override
-        private static MethodBase TargetMethod()
-        {
-            var runtimeAssembly = Type.GetType("System.Reflection.RuntimeAssembly");
-            return runtimeAssembly?.GetProperty("Location", BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod();
-        }
-
-        [HarmonyPatch]
-        [HarmonyPrefix]
-        private static bool Location(Assembly __instance, ref string __result)
-        {
-            return FakeLocation(__instance, ref __result);
-        }
-#endif
-
     }
 }

@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\CommonNetStandard.props" />
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
@@ -10,7 +10,9 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ModTek.Preloader" />
-    <InternalsVisibleTo Include="ModTek.Preloader.Runtime" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Core" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.Framework" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.CoreCLR" />
     <InternalsVisibleTo Include="ModTek.InjectorsTask" />
   </ItemGroup>
 

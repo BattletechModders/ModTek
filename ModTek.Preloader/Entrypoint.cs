@@ -51,14 +51,14 @@ class Entrypoint
         var isCoreClr = Type.GetType("System.Runtime.Loader.AssemblyLoadContext") != null
                         || Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader") != null;
         var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
-        var runtimeFile = isCoreClr
-            ? Path.Combine(libDir, "net10", "ModTek.Preloader.Runtime.dll")
-            : Path.Combine(libDir, "ModTek.Preloader.Runtime.dll");
+        var platformFile = isCoreClr
+            ? Path.Combine(libDir, "net10", "ModTek.Preloader.Platform.CoreCLR.dll")
+            : Path.Combine(libDir, "ModTek.Preloader.Platform.Framework.dll");
 
         // on CoreCLR Assembly.LoadFrom loads into AssemblyLoadContext.Default
-        var runtimeAssembly = Assembly.LoadFrom(runtimeFile);
-        var preloaderEntry = runtimeAssembly.GetType("ModTek.Preloader.PreloaderEntry", throwOnError: true);
-        var run = preloaderEntry.GetMethod("Run", BindingFlags.Public | BindingFlags.Static);
+        var platformAssembly = Assembly.LoadFrom(platformFile);
+        var platformEntry = platformAssembly.GetType("ModTek.Preloader.PlatformEntry", throwOnError: true);
+        var run = platformEntry.GetMethod("Run", BindingFlags.Public | BindingFlags.Static);
         try
         {
             run.Invoke(null, null);

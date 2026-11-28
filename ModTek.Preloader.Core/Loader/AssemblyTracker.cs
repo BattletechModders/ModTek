@@ -1,10 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-#if NET
-using System.Runtime.Loader;
-#endif
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 
@@ -15,7 +12,7 @@ internal static class AssemblyTracker
 {
     private static readonly HashSet<Assembly> s_assembliesLoaded = new();
 
-    internal static void Setup()
+    internal static void Setup(IPreloaderPlatform platform)
     {
         File.WriteAllText(Paths.AssembliesLoadedLogPath, "Loaded assemblies:");
         FileUtils.SetupCleanDirectory(Paths.AssembliesLoadedDirectory);
@@ -24,7 +21,7 @@ internal static class AssemblyTracker
         {
             try
             {
-                ProcessAssembly(args.LoadedAssembly);
+                ProcessAssembly(args.LoadedAssembly, platform);
             }
             catch (Exception e)
             {
@@ -34,24 +31,16 @@ internal static class AssemblyTracker
 
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            ProcessAssembly(assembly);
+            ProcessAssembly(assembly, platform);
         }
     }
 
-    private static void ProcessAssembly(Assembly assembly)
+    private static void ProcessAssembly(Assembly assembly, IPreloaderPlatform platform)
     {
-#if NETFRAMEWORK
-        if (assembly.ReflectionOnly)
+        if (!platform.ShouldTrackAssembly(assembly))
         {
             return;
         }
-#else
-        // never root an assembly loaded into the collectible injectors context, it would block unloading
-        if (AssemblyLoadContext.GetLoadContext(assembly)?.IsCollectible == true)
-        {
-            return;
-        }
-#endif
 
         if (!s_assembliesLoaded.Add(assembly))
         {
@@ -66,11 +55,7 @@ internal static class AssemblyTracker
             return;
         }
 
-#if NET
-        var targetPath = new Uri(assembly.Location).AbsoluteUri;
-#else
-        var targetPath = new Uri(assembly.CodeBase).AbsoluteUri;
-#endif
+        var targetPath = platform.GetAssemblyShortcutTargetUri(assembly);
         var linkPath = Path.Combine(Paths.AssembliesLoadedDirectory, assembly.GetName().Name + ".dll.url");
         File.WriteAllText(
             linkPath,
