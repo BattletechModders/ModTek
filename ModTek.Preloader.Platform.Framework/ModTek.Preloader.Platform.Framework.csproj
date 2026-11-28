@@ -20,7 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
-    <ProjectReference Include="..\ModTek.Preloader.Core\ModTek.Preloader.Core.csproj" Private="false" ExcludeAssets="all" />
+    <ProjectReference Include="..\ModTek.Preloader\ModTek.Preloader.csproj" Private="false" ExcludeAssets="all" />
     <!-- building the framework platform should also (re)build the Harmony shims that get copied next to it -->
     <ProjectReference Include="..\HarmonyXInterop\Harmony109Interop\Harmony109Interop.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\HarmonyXInterop\Harmony12Interop\Harmony12Interop.csproj" Private="false" ExcludeAssets="all" />
