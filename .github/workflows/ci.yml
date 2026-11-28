@@ -22,6 +22,7 @@ jobs:
           chmod 755 run.sh
           chmod 644 winhttp.dll
           chmod 644 Mods/ModTek/lib/*.dll
+          find Mods/ModTek/lib -name '*.dll' -exec chmod 644 {} +
           7z a -tzip -mx9 "$DIST_DIR/$zipname" -ir!.
           cd -
           dotnet clean --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir"

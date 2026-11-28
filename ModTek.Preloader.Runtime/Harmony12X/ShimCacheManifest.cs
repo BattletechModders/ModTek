@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -113,7 +113,14 @@ internal class ShimCacheManifest
 
     private string DetectAndPatchHarmony(string originalPath)
     {
-        var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath);
+        // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
+        using var resolver = new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(Paths.ManagedDirectory);
+        resolver.AddSearchDirectory(Paths.ModTekLibDirectory);
+#if NET
+        resolver.AddSearchDirectory(Path.Combine(Paths.ModTekLibDirectory, "net10"));
+#endif
+        using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver });
         if (!_injector.DetectAndPatchHarmony(assemblyDefinition))
         {
             return null;

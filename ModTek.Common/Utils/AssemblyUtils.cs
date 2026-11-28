@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Reflection;
 
@@ -23,7 +24,18 @@ internal static class AssemblyUtils
             // codebase points to the path of the loaded assembly
             // location points to the path of the original assembly location
             // if shimmed, this can differ, see preloader fake assembly location setting
-            var codeBase = string.IsNullOrWhiteSpace(assembly.CodeBase) ? null : FileUtils.GetRelativePath(assembly.CodeBase);
+            // CodeBase throws on CoreCLR and on dynamic assemblies, Location is empty in that case
+            string codeBase = null;
+            if (!assembly.IsDynamic)
+            {
+                try
+                {
+                    codeBase = string.IsNullOrWhiteSpace(assembly.CodeBase) ? null : FileUtils.GetRelativePath(assembly.CodeBase);
+                }
+                catch (NotSupportedException)
+                {
+                }
+            }
             var location = string.IsNullOrWhiteSpace(assembly.Location) ? null : FileUtils.GetRelativePath(assembly.Location);
 
             var formatted = "";

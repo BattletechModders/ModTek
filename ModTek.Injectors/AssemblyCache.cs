@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -55,7 +55,7 @@ class AssemblyCache : IAssemblyResolver
         // this represents the loaded assemblies from the Managed directory when the injectors run
         string[] alreadyLoadedAssemblies =
         [
-            "mscorlib", "System", "System.Core", "Mono.Security"
+            "mscorlib", "System", "System.Core", "Mono.Security", "System.Private.CoreLib", "netstandard"
         ];
         string[] searchDirectories =
         [

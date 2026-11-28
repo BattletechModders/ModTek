@@ -21,6 +21,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ModTek" />
     <InternalsVisibleTo Include="ModTek.Preloader" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Runtime" />
     <InternalsVisibleTo Include="ModTek.Injectors" />
   </ItemGroup>
 </Project>
