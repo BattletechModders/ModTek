@@ -1,9 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
+using ModTek.Preloader.Loader;
 using Mono.Cecil;
 
 namespace ModTek.Preloader.Harmony12X;
@@ -16,9 +17,12 @@ internal class DynamicShimInjector
 {
     private readonly ShimCacheManifest cache;
 
+    internal static DynamicShimInjector Instance { get; private set; }
+
     internal static void Setup()
     {
         var shimInjector = new DynamicShimInjector();
+        Instance = shimInjector;
         ShimInjectorPatches.Register(shimInjector);
     }
 
@@ -29,9 +33,18 @@ internal class DynamicShimInjector
         Logger.Main.Log($"Preloading supported Harmony12X assemblies from `{FileUtils.GetRelativePath(Paths.ModTekLibDirectory)}`.");
         foreach (var harmonyVersion in HarmonyVersion.SupportedVersions)
         {
-            var file = Path.Combine(Paths.ModTekLibDirectory, $"{harmonyVersion.Name}.dll");
+            var directory = Paths.ModTekLibDirectory;
+#if NET
+            // prefer the net10 variant when there is one (0Harmony); the Harmony 1.x shims only exist in lib
+            var net10Directory = Path.Combine(directory, "net10");
+            if (File.Exists(Path.Combine(net10Directory, $"{harmonyVersion.Name}.dll")))
+            {
+                directory = net10Directory;
+            }
+#endif
+            var file = Path.Combine(directory, $"{harmonyVersion.Name}.dll");
             Logger.Main.Log($"\t{Path.GetFileName(file)}");
-            var assembly = Assembly.LoadFile(file);
+            var assembly = global::ModTek.Preloader.Loader.Preloader.LoadIntoDefaultContext(file, applyShim: false);
             if (!harmonyVersion.IsMatch(assembly.GetName().Version))
             {
                 throw new Exception($"Harmony shim version {assembly.GetName().Version} does not fall within {harmonyVersion}.");

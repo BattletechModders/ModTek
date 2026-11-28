@@ -1,7 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+#if NET
+using System.Runtime.Loader;
+#endif
 
 namespace ModTek.Preloader.Harmony12X;
 
@@ -26,7 +29,11 @@ internal static class AssemblyOriginalPathTracker
                 if (AssemblyPaths.TryGetValue(resolvingName.Name, out var assemblyPath))
                 {
                     Logger.Main.Log($"Found assembly {resolvingName.Name} at {assemblyPath}.");
+#if NET
+                    return AssemblyLoadContext.Default.LoadFromAssemblyPath(assemblyPath);
+#else
                     return Assembly.LoadFile(assemblyPath);
+#endif
                 }
             }
             catch (Exception e)
@@ -35,6 +42,26 @@ internal static class AssemblyOriginalPathTracker
             }
             return null;
         };
+
+#if NET
+        // Assembly.LoadFile creates an isolated load context on CoreCLR, so resolve siblings into the default one
+        AssemblyLoadContext.Default.Resolving += (context, resolvingName) =>
+        {
+            try
+            {
+                if (AssemblyPaths.TryGetValue(resolvingName.Name, out var assemblyPath))
+                {
+                    Logger.Main.Log($"Found assembly {resolvingName.Name} at {assemblyPath}.");
+                    return context.LoadFromAssemblyPath(assemblyPath);
+                }
+            }
+            catch (Exception e)
+            {
+                Logger.Main.Log($"Error when resolving assembly {resolvingName.Name}: {e}");
+            }
+            return null;
+        };
+#endif
     }
 
     private static readonly HashSet<string> ProcessedDirectories = new();
