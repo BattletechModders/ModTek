@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+#if NET
+using System.Runtime.Loader;
+#endif
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 
@@ -37,10 +40,18 @@ internal static class AssemblyTracker
 
     private static void ProcessAssembly(Assembly assembly)
     {
+#if NETFRAMEWORK
         if (assembly.ReflectionOnly)
         {
             return;
         }
+#else
+        // never root an assembly loaded into the collectible injectors context, it would block unloading
+        if (AssemblyLoadContext.GetLoadContext(assembly)?.IsCollectible == true)
+        {
+            return;
+        }
+#endif
 
         if (!s_assembliesLoaded.Add(assembly))
         {
@@ -55,7 +66,11 @@ internal static class AssemblyTracker
             return;
         }
 
+#if NET
+        var targetPath = new Uri(assembly.Location).AbsoluteUri;
+#else
         var targetPath = new Uri(assembly.CodeBase).AbsoluteUri;
+#endif
         var linkPath = Path.Combine(Paths.AssembliesLoadedDirectory, assembly.GetName().Name + ".dll.url");
         File.WriteAllText(
             linkPath,

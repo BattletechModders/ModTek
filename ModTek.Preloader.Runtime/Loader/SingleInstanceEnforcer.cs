@@ -34,11 +34,22 @@ internal static class SingleInstanceEnforcer
                 () => Logger.Main.Log($"{LogPrefix} Can't open or create, retrying")
             );
 
+#if NET
+            // FileStream.Lock throws PlatformNotSupportedException on macOS under CoreCLR; FileShare.None already uses flock there
+            if (!OperatingSystem.IsMacOS())
+            {
+                Retry(
+                    () => LockFileStream.Lock(0, 0),
+                    () => Logger.Main.Log($"{LogPrefix} Can't lock, retrying")
+                );
+            }
+#else
             // this should be supported on every platform
             Retry(
                 () => LockFileStream.Lock(0, 0),
                 () => Logger.Main.Log($"{LogPrefix} Can't lock, retrying")
             );
+#endif
 
             Logger.Main.Log($"{LogPrefix} Locked");
 

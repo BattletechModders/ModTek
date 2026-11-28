@@ -13,7 +13,12 @@ internal class Runner : IDisposable
 {
     internal static void Run()
     {
-        using var injectorsRunner = new Runner();
+        Run(null);
+    }
+
+    internal static void Run(Func<string, Assembly> loadInjectorAssembly)
+    {
+        using var injectorsRunner = new Runner(loadInjectorAssembly ?? Assembly.LoadFile);
         if (injectorsRunner.IsUpToDate)
         {
             return;
@@ -34,10 +39,12 @@ internal class Runner : IDisposable
 
     private readonly AssemblyCache _assemblyCache;
     private readonly InjectionCacheManifest _injectionCacheManifest;
-    private Runner()
+    private readonly Func<string, Assembly> _loadInjectorAssembly;
+    private Runner(Func<string, Assembly> loadInjectorAssembly)
     {
         _assemblyCache = new AssemblyCache();
         _injectionCacheManifest = new InjectionCacheManifest();
+        _loadInjectorAssembly = loadInjectorAssembly;
     }
 
     private bool IsUpToDate => _injectionCacheManifest.IsUpToDate;
@@ -63,7 +70,7 @@ internal class Runner : IDisposable
         Assembly injector;
         try
         {
-            injector = Assembly.LoadFile(injectorPath);
+            injector = _loadInjectorAssembly(injectorPath);
         }
         catch (Exception ex)
         {
