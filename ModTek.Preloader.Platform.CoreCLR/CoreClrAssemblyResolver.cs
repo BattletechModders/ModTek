@@ -1,5 +1,4 @@
-#if NET
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -69,4 +68,3 @@ internal static class CoreClrAssemblyResolver
         return null;
     }
 }
-#endif

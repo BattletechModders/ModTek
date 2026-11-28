@@ -1,10 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
-#if NET
-using System.Runtime.Loader;
-#endif
 
 namespace ModTek.Preloader.Harmony12X;
 
@@ -14,54 +11,14 @@ internal static class AssemblyOriginalPathTracker
     // name to path
     private static readonly Dictionary<string, string> AssemblyPaths = new();
 
-    internal static void SetupAssemblyResolve()
+    internal static void SetupAssemblyResolve(IPreloaderPlatform platform)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
             Logger.Main.Log($"Unhandled exception: {args.ExceptionObject}");
         };
 
-        AppDomain.CurrentDomain.AssemblyResolve += (_, args) =>
-        {
-            try
-            {
-                var resolvingName = new AssemblyName(args.Name);
-                if (AssemblyPaths.TryGetValue(resolvingName.Name, out var assemblyPath))
-                {
-                    Logger.Main.Log($"Found assembly {resolvingName.Name} at {assemblyPath}.");
-#if NET
-                    return AssemblyLoadContext.Default.LoadFromAssemblyPath(assemblyPath);
-#else
-                    return Assembly.LoadFile(assemblyPath);
-#endif
-                }
-            }
-            catch (Exception e)
-            {
-                Logger.Main.Log($"Error when resolving assembly {args.Name}: {e}");
-            }
-            return null;
-        };
-
-#if NET
-        // Assembly.LoadFile creates an isolated load context on CoreCLR, so resolve siblings into the default one
-        AssemblyLoadContext.Default.Resolving += (context, resolvingName) =>
-        {
-            try
-            {
-                if (AssemblyPaths.TryGetValue(resolvingName.Name, out var assemblyPath))
-                {
-                    Logger.Main.Log($"Found assembly {resolvingName.Name} at {assemblyPath}.");
-                    return context.LoadFromAssemblyPath(assemblyPath);
-                }
-            }
-            catch (Exception e)
-            {
-                Logger.Main.Log($"Error when resolving assembly {resolvingName.Name}: {e}");
-            }
-            return null;
-        };
-#endif
+        platform.SetupAssemblyOriginalPathResolve();
     }
 
     private static readonly HashSet<string> ProcessedDirectories = new();

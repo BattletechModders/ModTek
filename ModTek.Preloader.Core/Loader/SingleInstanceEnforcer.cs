@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -12,7 +12,7 @@ internal static class SingleInstanceEnforcer
     private static FileStream LockFileStream;
     private static string LogPrefix => $"SingleInstanceEnforcer [pid={Process.GetCurrentProcess().Id}]:";
 
-    internal static void Enforce()
+    internal static void Enforce(IPreloaderPlatform platform)
     {
         FileUtils.CreateDirectoryForFile(Paths.PreloaderLockFile);
         try
@@ -34,22 +34,10 @@ internal static class SingleInstanceEnforcer
                 () => Logger.Main.Log($"{LogPrefix} Can't open or create, retrying")
             );
 
-#if NET
-            // FileStream.Lock throws PlatformNotSupportedException on macOS under CoreCLR; FileShare.None already uses flock there
-            if (!OperatingSystem.IsMacOS())
-            {
-                Retry(
-                    () => LockFileStream.Lock(0, 0),
-                    () => Logger.Main.Log($"{LogPrefix} Can't lock, retrying")
-                );
-            }
-#else
-            // this should be supported on every platform
             Retry(
-                () => LockFileStream.Lock(0, 0),
+                () => platform.LockFile(LockFileStream),
                 () => Logger.Main.Log($"{LogPrefix} Can't lock, retrying")
             );
-#endif
 
             Logger.Main.Log($"{LogPrefix} Locked");
 

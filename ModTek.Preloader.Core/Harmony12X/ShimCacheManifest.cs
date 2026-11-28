@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -13,11 +13,13 @@ namespace ModTek.Preloader.Harmony12X;
 internal class ShimCacheManifest
 {
     private readonly SortedDictionary<string, CacheEntry> data = new();
+    private readonly IPreloaderPlatform _platform;
     private readonly DynamicShimInjector _injector;
     private readonly string manifestHeader;
 
-    internal ShimCacheManifest(DynamicShimInjector injector)
+    internal ShimCacheManifest(IPreloaderPlatform platform, DynamicShimInjector injector)
     {
+        _platform = platform;
         _injector = injector;
         manifestHeader = InjectionCacheManifest.GetActualManifestContent();
         Load();
@@ -117,9 +119,10 @@ internal class ShimCacheManifest
         using var resolver = new DefaultAssemblyResolver();
         resolver.AddSearchDirectory(Paths.ManagedDirectory);
         resolver.AddSearchDirectory(Paths.ModTekLibDirectory);
-#if NET
-        resolver.AddSearchDirectory(Path.Combine(Paths.ModTekLibDirectory, "net10"));
-#endif
+        foreach (var directory in _platform.GetAdditionalCecilSearchDirectories())
+        {
+            resolver.AddSearchDirectory(directory);
+        }
         using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver });
         if (!_injector.DetectAndPatchHarmony(assemblyDefinition))
         {
