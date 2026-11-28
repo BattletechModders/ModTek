@@ -1,4 +1,4 @@
-﻿namespace ModTek.Preloader;
+namespace ModTek.Preloader;
 
 public static class PlatformEntry
 {
