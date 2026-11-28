@@ -1,10 +1,8 @@
-#if NET
-using System;
+﻿using System;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
-using ModTek.Common.Globals;
 
 namespace ModTek.Preloader;
 
@@ -65,10 +63,8 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext
         return null;
     }
 
-    internal static void Run()
+    internal static void Run(string net10Directory, string libDirectory)
     {
-        var libDirectory = Paths.ModTekLibDirectory;
-        var net10Directory = Path.Combine(libDirectory, "net10");
         var weakContext = RunInContext(net10Directory, libDirectory);
 
         for (var i = 0; i < 10 && weakContext.IsAlive; i++)
@@ -117,4 +113,3 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext
         return new WeakReference(context);
     }
 }
-#endif

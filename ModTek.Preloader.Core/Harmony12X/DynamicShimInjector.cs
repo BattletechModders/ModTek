@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -17,41 +17,31 @@ internal class DynamicShimInjector
 {
     private readonly ShimCacheManifest cache;
 
-    internal static DynamicShimInjector Instance { get; private set; }
-
-    internal static void Setup()
+    internal static void Setup(IPreloaderPlatform platform)
     {
-        var shimInjector = new DynamicShimInjector();
-        Instance = shimInjector;
-        ShimInjectorPatches.Register(shimInjector);
+        var shimInjector = new DynamicShimInjector(platform);
+        platform.RegisterShimPatches(shimInjector);
     }
 
-    private DynamicShimInjector()
+    private DynamicShimInjector(IPreloaderPlatform platform)
     {
         Logger.Main.Log("Setting up HarmonyX interoperability");
 
         Logger.Main.Log($"Preloading supported Harmony12X assemblies from `{FileUtils.GetRelativePath(Paths.ModTekLibDirectory)}`.");
         foreach (var harmonyVersion in HarmonyVersion.SupportedVersions)
         {
-            var directory = Paths.ModTekLibDirectory;
-#if NET
-            // prefer the net10 variant when there is one (0Harmony); the Harmony 1.x shims only exist in lib
-            var net10Directory = Path.Combine(directory, "net10");
-            if (File.Exists(Path.Combine(net10Directory, $"{harmonyVersion.Name}.dll")))
-            {
-                directory = net10Directory;
-            }
-#endif
+            // prefer the platform specific variant when there is one (0Harmony); the Harmony 1.x shims only exist in lib
+            var directory = platform.GetHarmonyAssemblyDirectory(harmonyVersion.Name);
             var file = Path.Combine(directory, $"{harmonyVersion.Name}.dll");
             Logger.Main.Log($"\t{Path.GetFileName(file)}");
-            var assembly = global::ModTek.Preloader.Loader.Preloader.LoadIntoDefaultContext(file, applyShim: false);
+            var assembly = platform.LoadIntoDefaultContext(file, applyShim: false);
             if (!harmonyVersion.IsMatch(assembly.GetName().Version))
             {
                 throw new Exception($"Harmony shim version {assembly.GetName().Version} does not fall within {harmonyVersion}.");
             }
         }
 
-        cache = new ShimCacheManifest(this);
+        cache = new ShimCacheManifest(platform, this);
     }
 
     internal bool DetectAndPatchHarmony(AssemblyDefinition assemblyDefinition)

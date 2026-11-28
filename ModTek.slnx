@@ -11,7 +11,9 @@
   <Project Path="ModTek.InjectorsTask\ModTek.InjectorsTask.csproj" Type="Classic C#" />
   <Project Path="ModTek.Injectors\ModTek.Injectors.csproj" Type="Classic C#" />
   <Project Path="ModTek.Preloader\ModTek.Preloader.csproj" Type="Classic C#" />
-  <Project Path="ModTek.Preloader.Runtime\ModTek.Preloader.Runtime.csproj" Type="Classic C#" />
+  <Project Path="ModTek.Preloader.Core\ModTek.Preloader.Core.csproj" Type="Classic C#" />
+  <Project Path="ModTek.Preloader.Platform.CoreCLR\ModTek.Preloader.Platform.CoreCLR.csproj" Type="Classic C#" />
+  <Project Path="ModTek.Preloader.Platform.Framework\ModTek.Preloader.Platform.Framework.csproj" Type="Classic C#" />
   <Project Path="ModTekInjector\ModTekInjector.csproj" Type="Classic C#" />
   <Project Path="ModTekSimpleInjector\ModTekSimpleInjector.csproj" Type="Classic C#" />
   <Project Path="ModTek\ModTek.csproj" Type="Classic C#" />

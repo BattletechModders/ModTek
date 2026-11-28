@@ -1,4 +1,3 @@
-#if NETFRAMEWORK
 using System;
 using System.IO;
 using ModTek.Common.Globals;
@@ -87,4 +86,3 @@ internal class InjectorsAppDomain : MarshalByRefObject
         Runner.Run();
     }
 }
-#endif

@@ -27,6 +27,7 @@
   </Target>
 
   <ItemGroup>
-    <ProjectReference Include="..\ModTek.Preloader.Runtime\ModTek.Preloader.Runtime.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\ModTek.Preloader.Platform.Framework\ModTek.Preloader.Platform.Framework.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\ModTek.Preloader.Platform.CoreCLR\ModTek.Preloader.Platform.CoreCLR.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 </Project>
