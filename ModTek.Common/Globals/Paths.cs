@@ -17,10 +17,27 @@ internal static class Paths
     // Windows:
     // BATTLETECH\Mods\ModTek\lib\ModTek.Common.dll
     // BATTLETECH\BattleTech_Data\Managed
+    // Unity 7 CoreCLR:
+    // BATTLETECH\Managed
     internal static readonly string BaseDirectory = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "..", "..", ".."));
-    // Mac has Data, but we have a symlink from BattleTech_Data to Data anyway
-    internal static readonly string ManagedDirectory = Path.Combine(BaseDirectory, IsMac ? "Data" : "BattleTech_Data", "Managed");
-    private static bool IsMac => File.Exists(Path.Combine(BaseDirectory, "Data", "Managed", "Assembly-CSharp.dll"));
+    // Mac has Data, but we have a symlink from BattleTech_Data to Data anyway.
+    // Unity 7 CoreCLR places Managed directly under the game root beside BattleTech.exe.
+    internal static readonly string ManagedDirectory = ResolveManagedDirectory();
+
+    private static string ResolveManagedDirectory()
+    {
+        var rootManaged = Path.Combine(BaseDirectory, "Managed");
+        if (File.Exists(Path.Combine(rootManaged, "Assembly-CSharp.dll")))
+        {
+            return rootManaged;
+        }
+        var macManaged = Path.Combine(BaseDirectory, "Data", "Managed");
+        if (File.Exists(Path.Combine(macManaged, "Assembly-CSharp.dll")))
+        {
+            return macManaged;
+        }
+        return Path.Combine(BaseDirectory, "BattleTech_Data", "Managed");
+    }
 
     internal static readonly string ModsDirectory = Path.Combine(BaseDirectory, "Mods");
     internal static readonly string ModTekDirectory = Path.Combine(ModsDirectory, "ModTek");
