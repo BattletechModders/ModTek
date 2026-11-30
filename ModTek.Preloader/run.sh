@@ -54,7 +54,12 @@ fi
 
 # get doorstop settings for linux/mac from the ini (why does doorstop not do this for us?)
 doorstop_config() { grep "^${1}=" "${BASEDIR}/doorstop_config.ini" | cut -d= -f2- ; }
-doorstop_convert_bool() { sed s@true@1@ | sed s@false@0@ ; }
+doorstop_convert_bool() {
+  case "$(tr '[:upper:]' '[:lower:]')" in
+    true|t|1|y|yes) echo 1 ;;
+    *) echo 0 ;;
+  esac
+}
 doorstop_convert_path() { tr '\\' '/' | tr ';' ':' ; }
 export DOORSTOP_MONO_DEBUG_ENABLED="$(doorstop_config debug_enabled | doorstop_convert_bool)"
 export DOORSTOP_MONO_DEBUG_ADDRESS="$(doorstop_config debug_address)"
@@ -88,13 +93,23 @@ case ${os_type} in
     fi
   ;;
   Darwin*)
-    # why is this suddenly necessary? see https://github.com/NeighTools/UnityDoorstop/issues/67
-    # we have: BASEDIR="/..../BATTLETECH/BattleTech.app/Contents/Resources"
-    # we want: additional_path="BattleTech.app/Contents/Resources"
+    # Doorstop resolves these paths against the current working directory, which
+    # depends on the launcher: Steam starts in the install root, GOG starts in
+    # Contents/Resources. Anchor them to BASEDIR so either launcher works.
+    # See https://github.com/NeighTools/UnityDoorstop/issues/67
+    abs_path() { case "$1" in /*) echo "$1" ;; *) echo "$BASEDIR/$1" ;; esac; }
+    resolve_executable_path() {
+      local p="$1" l
+      while [ -L "$p" ]; do
+        l="$(readlink "$p")"
+        case "$l" in /*) p="$l" ;; *) p="$(dirname "$p")/$l" ;; esac
+      done
+      echo "$p"
+    }
+
     contents_path="$(dirname "$BASEDIR")"
-    app_dir="$(basename "$(dirname "$contents_path")")"
-    additional_path="$app_dir/Contents/Resources"
-    DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE="$additional_path/$DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE"
+    DOORSTOP_TARGET_ASSEMBLY="$(abs_path "$DOORSTOP_TARGET_ASSEMBLY")"
+    DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE="$(abs_path "$DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE")"
 
     # guess executable path if launched without specifying an executable
     if [ -z "${executable_path:-}" ]
@@ -102,20 +117,17 @@ case ${os_type} in
       # BASEDIR should be the Resources directory
       executable_path="$contents_path/MacOS/${executable_name}"
     fi
+    executable_path="$(resolve_executable_path "$executable_path")"
     set -- "$executable_path" "$@"
 
-    doorstop_insert_libraries="${BASEDIR}/libdoorstop.dylib${DYLD_INSERT_LIBRARIES:+:${DYLD_INSERT_LIBRARIES}}"
-    if [ "$(uname -m)" = "x86_64" ]
-    then
-      set -- env \
-        DYLD_INSERT_LIBRARIES="${doorstop_insert_libraries}" \
-        "$@"
-    else
-      # on Apple Silicon, run the game in x86_64 mode and pass in all required env variables
-      set -- arch -x86_64 \
-        -e DYLD_INSERT_LIBRARIES="${doorstop_insert_libraries}" \
-        "$@"
-    fi
+    inherited_libraries="${DYLD_INSERT_LIBRARIES:-${STEAM_DYLD_INSERT_LIBRARIES:-}}"
+    doorstop_insert_libraries="${BASEDIR}/libdoorstop.dylib${inherited_libraries:+:${inherited_libraries}}"
+
+    # BT is x86_64-only today, so force Rosetta on Apple Silicon. arch is a
+    # platform binary, so DYLD_* has to be passed to the game explicitly.
+    set -- arch -x86_64 \
+      -e DYLD_INSERT_LIBRARIES="${doorstop_insert_libraries}" \
+      "$@"
 
     # fix mods wanting BattleTech_Data
     (
