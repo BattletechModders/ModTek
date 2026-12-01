@@ -12,8 +12,9 @@
   </Target>
 
   <PropertyGroup>
-    <!-- avoids IgnoresAccessChecksToAttribute warnings -->
-    <PublicizerRuntimeStrategies>Unsafe</PublicizerRuntimeStrategies>
+    <!-- Unsafe alone relies on Mono skipping access checks; CoreCLR (Unity 7) enforces them and honours
+         IgnoresAccessChecksTo (TypeAccessException NullableLogger -> HBS.Logging.Logger+LogImpl without it) -->
+    <PublicizerRuntimeStrategies>Unsafe;IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
   </PropertyGroup>
   <ItemGroup>
     <!-- Allows to access internal and private members without Harmony Traverse, do not use if inheriting from classes made public -->
