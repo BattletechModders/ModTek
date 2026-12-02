@@ -16,24 +16,35 @@ internal static class AssemblyUtils
         return method.DeclaringType?.FullName + "." + method.Name;
     }
 
+    // Registered by CoreClrPlatform so diagnostics can read the real loaded path (e.g. AssembliesShimmed)
+    // without relying on obsolete Assembly.CodeBase while Assembly.Location stays faked for mods.
+    internal static Func<Assembly, string> ActualLocationProvider;
+
     internal static string GetLocationOrName(Assembly assembly)
     {
         var name = assembly.GetName().Name;
         try
         {
-            // codebase points to the path of the loaded assembly
+            // actualPath points to the path of the loaded assembly (CodeBase on Framework/Mono, unpatched Location on CoreCLR)
             // location points to the path of the original assembly location
             // if shimmed, this can differ, see preloader fake assembly location setting
-            // CodeBase throws on CoreCLR and on dynamic assemblies, Location is empty in that case
-            string codeBase = null;
+            string actualPath = null;
             if (!assembly.IsDynamic)
             {
-                try
+                if (ActualLocationProvider != null)
                 {
-                    codeBase = string.IsNullOrWhiteSpace(assembly.CodeBase) ? null : FileUtils.GetRelativePath(assembly.CodeBase);
+                    var raw = ActualLocationProvider(assembly);
+                    actualPath = string.IsNullOrWhiteSpace(raw) ? null : FileUtils.GetRelativePath(raw);
                 }
-                catch (NotSupportedException)
+                else
                 {
+                    try
+                    {
+                        actualPath = string.IsNullOrWhiteSpace(assembly.CodeBase) ? null : FileUtils.GetRelativePath(assembly.CodeBase);
+                    }
+                    catch (NotSupportedException)
+                    {
+                    }
                 }
             }
             var location = string.IsNullOrWhiteSpace(assembly.Location) ? null : FileUtils.GetRelativePath(assembly.Location);
@@ -51,9 +62,9 @@ internal static class AssemblyUtils
                 }
                 formatted += location;
             }
-            if (codeBase != null && location != codeBase)
+            if (actualPath != null && location != actualPath)
             {
-                formatted += $" ({codeBase})";
+                formatted += $" ({actualPath})";
             }
             return formatted;
         }
