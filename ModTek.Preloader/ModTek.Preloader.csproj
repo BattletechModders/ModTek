@@ -1,10 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\CommonNetStandard.props" />
 
-  <PropertyGroup>
-    <RootNamespace>ModTek.Preloader</RootNamespace>
-  </PropertyGroup>
-
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
       <LibFiles Include="$(TargetPath)" />
