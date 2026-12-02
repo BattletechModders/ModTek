@@ -35,6 +35,15 @@ internal static class CoreClrAssemblyResolver
         return PreloadedAssemblies.TryGetValue(assemblyName, out assembly);
     }
 
+    internal static bool IsBclAssembly(string name)
+    {
+        return string.Equals(name, "netstandard", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "mscorlib", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, "System", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static Assembly Resolve(AssemblyLoadContext context, AssemblyName assemblyName)
     {
         var name = assemblyName.Name;
@@ -55,8 +64,8 @@ internal static class CoreClrAssemblyResolver
             return context.LoadFromAssemblyPath(path);
         }
 
-        // never shadow CoreCLR's own netstandard facade
-        if (!string.Equals(name, "netstandard", StringComparison.OrdinalIgnoreCase))
+        // never shadow CoreCLR's own BCL with .NET Framework facades/shims from lib (e.g. netstandard, System.ValueTuple)
+        if (!IsBclAssembly(name))
         {
             path = Path.Combine(LibDirectory, name + ".dll");
             if (File.Exists(path))

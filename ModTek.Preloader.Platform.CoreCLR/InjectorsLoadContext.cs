@@ -41,8 +41,8 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext
             return LoadFromAssemblyPath(path);
         }
 
-        // never shadow CoreCLR's own netstandard facade
-        if (!string.Equals(name, "netstandard", StringComparison.OrdinalIgnoreCase))
+        // never shadow CoreCLR's own BCL with .NET Framework facades/shims from lib (e.g. netstandard, System.ValueTuple)
+        if (!CoreClrAssemblyResolver.IsBclAssembly(name))
         {
             path = Path.Combine(_libDirectory, name + ".dll");
             if (File.Exists(path))
