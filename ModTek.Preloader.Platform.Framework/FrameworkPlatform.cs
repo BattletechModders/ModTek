@@ -71,7 +71,7 @@ internal class FrameworkPlatform : IPreloaderPlatform
 
     public string GetAssemblyShortcutTargetUri(Assembly assembly)
     {
-        return new Uri(assembly.CodeBase).AbsoluteUri;
+        return Path.IsPathRooted(assembly.Location) ? new Uri(assembly.CodeBase).AbsoluteUri : null;
     }
 
     public IEnumerable<string> GetLoadedAssemblyDisplayEntries()

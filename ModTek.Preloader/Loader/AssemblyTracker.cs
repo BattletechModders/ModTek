@@ -50,12 +50,16 @@ internal static class AssemblyTracker
         var locationOrName = AssemblyUtils.GetLocationOrName(assembly);
         File.AppendAllText(Paths.AssembliesLoadedLogPath, CSharpUtils.AsTextListLine(locationOrName));
 
-        if (assembly.IsDynamic || !Path.IsPathRooted(assembly.Location))
+        if (assembly.IsDynamic)
         {
             return;
         }
 
         var targetPath = platform.GetAssemblyShortcutTargetUri(assembly);
+        if (string.IsNullOrEmpty(targetPath))
+        {
+            return;
+        }
         var linkPath = Path.Combine(Paths.AssembliesLoadedDirectory, assembly.GetName().Name + ".dll.url");
         File.WriteAllText(
             linkPath,

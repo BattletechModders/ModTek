@@ -12,6 +12,27 @@ namespace ModTek.Preloader.Harmony12X;
 internal static class ShimInjectorPatches
 {
     private static DynamicShimInjector _shimInjector;
+    [ThreadStatic]
+    private static bool _suppressFakeLocation;
+
+    internal static string GetUnpatchedLocation(Assembly assembly)
+    {
+        if (assembly.IsDynamic)
+        {
+            return string.Empty;
+        }
+        var previous = _suppressFakeLocation;
+        _suppressFakeLocation = true;
+        try
+        {
+            return assembly.Location;
+        }
+        finally
+        {
+            _suppressFakeLocation = previous;
+        }
+    }
+
     internal static void Register(DynamicShimInjector shimInjector)
     {
         _shimInjector = shimInjector;
@@ -69,6 +90,10 @@ internal static class ShimInjectorPatches
 
     private static bool FakeLocation(Assembly assembly, ref string result)
     {
+        if (_suppressFakeLocation)
+        {
+            return true;
+        }
         if (AssemblyOriginalPathTracker.TryGetLocation(assembly.GetName().Name, out var path))
         {
             result = path;
