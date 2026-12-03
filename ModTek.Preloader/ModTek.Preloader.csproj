@@ -3,7 +3,7 @@
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
-      <LibFiles Include="$(TargetPath)" />
+      <LibFiles Include="$(OutDir)*.dll" />
       <DoorstopFiles Include="run.sh;doorstop_config.ini" />
     </ItemGroup>
     <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekLibDir)" />
@@ -27,8 +27,8 @@
   </Target>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="ModTek.Preloader.Platform.Framework" />
-    <InternalsVisibleTo Include="ModTek.Preloader.Platform.CoreCLR" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.Mono472" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.CoreCLR10" />
   </ItemGroup>
 
   <ItemGroup>

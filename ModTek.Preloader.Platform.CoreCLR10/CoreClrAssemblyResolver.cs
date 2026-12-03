@@ -6,18 +6,18 @@ using System.Runtime.Loader;
 
 namespace ModTek.Preloader;
 
-// Makes the preloader's own dependencies load from the net10 directory on CoreCLR, and keeps track
+// Makes the preloader's own dependencies load from the coreclr10 directory on CoreCLR, and keeps track
 // of assemblies the preloader loaded so later requests get the already-preloaded instance.
 internal static class CoreClrAssemblyResolver
 {
     private static readonly Dictionary<string, Assembly> PreloadedAssemblies = new(StringComparer.OrdinalIgnoreCase);
-    private static string Net10Directory;
-    private static string LibDirectory;
+    private static string s_coreClrLibDirectory;
+    private static string s_libDirectory;
 
-    internal static void Install(string net10Directory, string libDirectory)
+    internal static void Install(string coreClrLibDirectory, string libDirectory)
     {
-        Net10Directory = net10Directory;
-        LibDirectory = libDirectory;
+        s_coreClrLibDirectory = coreClrLibDirectory;
+        s_libDirectory = libDirectory;
         AssemblyLoadContext.Default.Resolving += Resolve;
     }
 
@@ -57,17 +57,17 @@ internal static class CoreClrAssemblyResolver
             return preloaded;
         }
 
-        // the net10 variants must always win over anything in the lib directory or the Managed directory
-        var path = Path.Combine(Net10Directory, name + ".dll");
+        // the coreclr10 variants must always win over anything in the lib directory or the Managed directory
+        var path = Path.Combine(s_coreClrLibDirectory, name + ".dll");
         if (File.Exists(path))
         {
             return context.LoadFromAssemblyPath(path);
         }
 
-        // never shadow CoreCLR's own BCL with .NET Framework facades/shims from lib (e.g. netstandard, System.ValueTuple)
+        // never shadow CoreCLR's own BCL with Mono472 facades/shims from lib (e.g. netstandard, System.ValueTuple)
         if (!IsBclAssembly(name))
         {
-            path = Path.Combine(LibDirectory, name + ".dll");
+            path = Path.Combine(s_libDirectory, name + ".dll");
             if (File.Exists(path))
             {
                 return context.LoadFromAssemblyPath(path);

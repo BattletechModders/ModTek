@@ -1,6 +1,7 @@
 using System;
 using System.IO;
-using ModTek.Common.Globals;
+using System.Reflection;
+using ModTek.Common;
 using ModTek.Injectors;
 
 namespace ModTek.Preloader;
@@ -8,24 +9,30 @@ namespace ModTek.Preloader;
 internal class InjectorsAppDomain : MarshalByRefObject
 {
     private const string ModTekInjectorsDomainName = "ModTekInjectorsDomain";
+    private const string Mono472DirectoryDataKey = "ModTek.Mono472Directory";
+    private const string LibDirectoryDataKey = "ModTek.LibDirectory";
 
-    internal static void Run()
+    internal static void Run(string mono472Directory, string libDirectory)
     {
         // this AppDomain allows us to unload all dlls used by the Injectors
         // also it enforces isolation to allow running injectors during project build time
         var setup = new AppDomainSetup();
-        if (TryGetPrivateBinPath(AppDomain.CurrentDomain.BaseDirectory, Paths.ModTekLibDirectory, out var privateBinPath))
+        if (TryGetPrivateBinPath(AppDomain.CurrentDomain.BaseDirectory, mono472Directory, out var mono472Relative)
+            && TryGetPrivateBinPath(AppDomain.CurrentDomain.BaseDirectory, libDirectory, out var libRelative))
         {
             // for some reason InjectorRunner can't find itself within the newly created AppDomain otherwise
-            setup.PrivateBinPath = privateBinPath;
+            setup.PrivateBinPath = mono472Relative + ";" + libRelative;
         }
         else
         {
             // the lib directory is not below the process base directory (e.g. a test host), so probe it directly
-            setup.ApplicationBase = Paths.ModTekLibDirectory;
+            setup.ApplicationBase = libDirectory;
+            setup.PrivateBinPath = Path.GetFileName(mono472Directory);
         }
 
         var domain = AppDomain.CreateDomain(ModTekInjectorsDomainName, null, setup);
+        domain.SetData(Mono472DirectoryDataKey, mono472Directory);
+        domain.SetData(LibDirectoryDataKey, libDirectory);
         try
         {
             if (IsMono)
@@ -56,7 +63,19 @@ internal class InjectorsAppDomain : MarshalByRefObject
 
     private static void RunInjectorsCallback()
     {
-        Runner.Run();
+        var domain = AppDomain.CurrentDomain;
+        var mono472Directory = (string)domain.GetData(Mono472DirectoryDataKey);
+        var libDirectory = (string)domain.GetData(LibDirectoryDataKey);
+        Mono472AssemblyResolver.Install(mono472Directory, libDirectory);
+        Runner.Run(new Mono472InjectorAssemblyLoader(), mono472Directory);
+    }
+
+    private sealed class Mono472InjectorAssemblyLoader : IInjectorAssemblyLoader
+    {
+        public Assembly LoadInjectorAssembly(string path)
+        {
+            return Assembly.LoadFile(path);
+        }
     }
 
     // PrivateBinPath is documented as relative to the application base, Mono tolerated the old absolute value
@@ -83,6 +102,6 @@ internal class InjectorsAppDomain : MarshalByRefObject
 
     private void RunInjectors()
     {
-        Runner.Run();
+        RunInjectorsCallback();
     }
 }
