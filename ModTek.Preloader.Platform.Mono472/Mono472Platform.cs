@@ -36,7 +36,7 @@ internal class Mono472Platform : IPreloaderPlatform
 
     public Assembly LoadResolvedOriginalAssembly(string assemblyPath)
     {
-        return Assembly.LoadFile(assemblyPath);
+        return Assembly.LoadFrom(assemblyPath);
     }
 
     public void RegisterAdditionalOriginalPathResolvers(Func<AssemblyName, Func<string, Assembly>, Assembly> tryResolve)

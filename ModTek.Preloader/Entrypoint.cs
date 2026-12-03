@@ -51,6 +51,8 @@ class Entrypoint
         var isCoreClr = Type.GetType("System.Runtime.Loader.AssemblyLoadContext") != null
                         || Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader") != null;
         var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
+        // lib/ holds shared assemblies (netstandard2.0 plus net472 assemblies whose APIs run on both runtimes);
+        // mono472/ holds Unity Mono (4.7.2 API + netstandard.dll facade); coreclr10/ holds .NET 10 CoreCLR deps.
         var platformFile = isCoreClr
             ? Path.Combine(libDir, "coreclr10", "ModTek.Preloader.Platform.CoreCLR10.dll")
             : Path.Combine(libDir, "mono472", "ModTek.Preloader.Platform.Mono472.dll");
