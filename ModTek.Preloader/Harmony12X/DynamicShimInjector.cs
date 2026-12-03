@@ -30,9 +30,11 @@ internal class DynamicShimInjector
         Logger.Main.Log($"Preloading supported Harmony12X assemblies from `{FileUtils.GetRelativePath(Paths.ModTekLibDirectory)}`.");
         foreach (var harmonyVersion in HarmonyVersion.SupportedVersions)
         {
-            // prefer the platform specific variant when there is one (0Harmony); the Harmony 1.x shims only exist in lib
-            var directory = platform.GetHarmonyAssemblyDirectory(harmonyVersion.Name);
-            var file = Path.Combine(directory, $"{harmonyVersion.Name}.dll");
+            // prefer the runtime-specific variant when there is one (0Harmony); the Harmony 1.x shims only exist in lib
+            var platformFile = Path.Combine(platform.PlatformLibDirectory, $"{harmonyVersion.Name}.dll");
+            var file = File.Exists(platformFile)
+                ? platformFile
+                : Path.Combine(Paths.ModTekLibDirectory, $"{harmonyVersion.Name}.dll");
             Logger.Main.Log($"\t{Path.GetFileName(file)}");
             var assembly = platform.LoadIntoDefaultContext(file, applyShim: false);
             if (!harmonyVersion.IsMatch(assembly.GetName().Version))

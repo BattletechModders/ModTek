@@ -52,8 +52,8 @@ class Entrypoint
                         || Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader") != null;
         var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
         var platformFile = isCoreClr
-            ? Path.Combine(libDir, "net10", "ModTek.Preloader.Platform.CoreCLR.dll")
-            : Path.Combine(libDir, "ModTek.Preloader.Platform.Framework.dll");
+            ? Path.Combine(libDir, "coreclr10", "ModTek.Preloader.Platform.CoreCLR10.dll")
+            : Path.Combine(libDir, "mono472", "ModTek.Preloader.Platform.Mono472.dll");
 
         // on CoreCLR Assembly.LoadFrom loads into AssemblyLoadContext.Default
         var platformAssembly = Assembly.LoadFrom(platformFile);

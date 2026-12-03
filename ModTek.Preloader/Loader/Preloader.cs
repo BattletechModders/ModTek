@@ -13,7 +13,7 @@ internal static class Preloader
     {
         Logger.Main.Log($"Preloader v{GitVersionInformation.InformationalVersion} ({GitVersionInformation.CommitDate})");
         PrintPaths();
-        SingleInstanceEnforcer.Enforce(platform);
+        SingleInstanceEnforcer.Enforce();
         Cleaner.Clean();
         AssemblyTracker.Setup(platform);
 

@@ -18,7 +18,25 @@ internal static class AssemblyOriginalPathTracker
             Logger.Main.Log($"Unhandled exception: {args.ExceptionObject}");
         };
 
-        platform.SetupAssemblyOriginalPathResolve();
+        Assembly TryResolve(AssemblyName resolvingName, Func<string, Assembly> loadFromPath)
+        {
+            try
+            {
+                if (TryGetLocation(resolvingName.Name, out var assemblyPath))
+                {
+                    Logger.Main.Log($"Found assembly {resolvingName.Name} at {assemblyPath}.");
+                    return loadFromPath(assemblyPath);
+                }
+            }
+            catch (Exception e)
+            {
+                Logger.Main.Log($"Error when resolving assembly {resolvingName.FullName}: {e}");
+            }
+            return null;
+        }
+
+        AppDomain.CurrentDomain.AssemblyResolve += (_, args) => TryResolve(new AssemblyName(args.Name), platform.LoadResolvedOriginalAssembly);
+        platform.RegisterAdditionalOriginalPathResolvers(TryResolve);
     }
 
     private static readonly HashSet<string> ProcessedDirectories = new();

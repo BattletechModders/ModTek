@@ -12,13 +12,14 @@ internal static class SingleInstanceEnforcer
     private static FileStream LockFileStream;
     private static string LogPrefix => $"SingleInstanceEnforcer [pid={Process.GetCurrentProcess().Id}]:";
 
-    internal static void Enforce(IPreloaderPlatform platform)
+    internal static void Enforce()
     {
         FileUtils.CreateDirectoryForFile(Paths.PreloaderLockFile);
         try
         {
             Logger.Main.Log($"{LogPrefix} Locking");
 
+            // FileShare.None holds an OS lock on Windows and Linux/macOS CoreCLR (flock on Unix).
             Retry(
                 () =>
                 {
@@ -26,7 +27,7 @@ internal static class SingleInstanceEnforcer
                         Paths.PreloaderLockFile,
                         FileMode.OpenOrCreate,
                         FileAccess.Write,
-                        FileShare.None, // this is only supported on windows
+                        FileShare.None,
                         4096,
                         FileOptions.SequentialScan
                     );
@@ -34,8 +35,20 @@ internal static class SingleInstanceEnforcer
                 () => Logger.Main.Log($"{LogPrefix} Can't open or create, retrying")
             );
 
+            // FileStream.Lock acquires fcntl(F_SETLK) on Mono and Linux CoreCLR, so Mono and CoreCLR contend
+            // across Linux/Windows. On macOS CoreCLR throws PlatformNotSupportedException and relies on FileShare.None
+            // (flock), while XNU flock and Mono's fcntl locks contend with each other on the same file.
             Retry(
-                () => platform.LockFile(LockFileStream),
+                () =>
+                {
+                    try
+                    {
+                        LockFileStream.Lock(0, 0);
+                    }
+                    catch (PlatformNotSupportedException)
+                    {
+                    }
+                },
                 () => Logger.Main.Log($"{LogPrefix} Can't lock, retrying")
             );
 

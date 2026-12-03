@@ -21,7 +21,7 @@ jobs:
           # set permissions and also check if files exist (chmod 644)
           chmod 755 run.sh
           chmod 644 winhttp.dll
-          chmod 644 Mods/ModTek/lib/*.dll Mods/ModTek/lib/net10/*.dll
+          chmod 644 Mods/ModTek/lib/*.dll Mods/ModTek/lib/mono472/*.dll Mods/ModTek/lib/coreclr10/*.dll
           7z a -tzip -mx9 "$DIST_DIR/$zipname" -ir!.
           cd -
           dotnet clean --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir"
