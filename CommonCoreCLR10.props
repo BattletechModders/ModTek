@@ -1,0 +1,16 @@
+<!-- shared properties for .NET 10 / CoreCLR runtime-specific assemblies (Unity 7) -->
+<Project>
+  <Import Project=".\CommonBase.props" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- class libraries don't copy package dependencies into the output directory by default -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="GitVersion.MsBuild">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

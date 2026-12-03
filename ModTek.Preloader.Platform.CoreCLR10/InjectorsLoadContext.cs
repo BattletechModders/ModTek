@@ -3,25 +3,26 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using ModTek.Common;
 
 namespace ModTek.Preloader;
 
 // Collectible replacement for InjectorsAppDomain on CoreCLR. Everything the injectors touch
-// (Mono.Cecil, ModTek.Injectors, ModTek.Common, injector assemblies) is loaded in this context so
+// (Mono.Cecil, ModTek.Injectors, injector assemblies) is loaded in this context so
 // it can be unloaded after the injection phase.
-internal sealed class InjectorsLoadContext : AssemblyLoadContext
+internal sealed class InjectorsLoadContext : AssemblyLoadContext, IInjectorAssemblyLoader
 {
-    private readonly string _net10Directory;
+    private readonly string _coreClrLibDirectory;
     private readonly string _libDirectory;
     private string _injectorDirectory;
 
-    internal InjectorsLoadContext(string net10Directory, string libDirectory) : base("ModTekInjectors", isCollectible: true)
+    internal InjectorsLoadContext(string coreClrLibDirectory, string libDirectory) : base("ModTekInjectors", isCollectible: true)
     {
-        _net10Directory = net10Directory;
+        _coreClrLibDirectory = coreClrLibDirectory;
         _libDirectory = libDirectory;
     }
 
-    internal Assembly LoadInjectorAssembly(string path)
+    public Assembly LoadInjectorAssembly(string path)
     {
         _injectorDirectory = Path.GetDirectoryName(path);
         return LoadFromAssemblyPath(path);
@@ -35,13 +36,19 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext
             return null;
         }
 
-        var path = Path.Combine(_net10Directory, name + ".dll");
+        // share ModTek.Common from Default ALC so IInjectorAssemblyLoader has a single type identity across contexts
+        if (string.Equals(name, "ModTek.Common", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var path = Path.Combine(_coreClrLibDirectory, name + ".dll");
         if (File.Exists(path))
         {
             return LoadFromAssemblyPath(path);
         }
 
-        // never shadow CoreCLR's own BCL with .NET Framework facades/shims from lib (e.g. netstandard, System.ValueTuple)
+        // never shadow CoreCLR's own BCL with Mono472 facades/shims from lib
         if (!CoreClrAssemblyResolver.IsBclAssembly(name))
         {
             path = Path.Combine(_libDirectory, name + ".dll");
@@ -63,9 +70,9 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext
         return null;
     }
 
-    internal static void Run(string net10Directory, string libDirectory)
+    internal static void Run(string coreClrLibDirectory, string libDirectory)
     {
-        var weakContext = RunInContext(net10Directory, libDirectory);
+        var weakContext = RunInContext(coreClrLibDirectory, libDirectory);
 
         for (var i = 0; i < 10 && weakContext.IsAlive; i++)
         {
@@ -84,9 +91,9 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static WeakReference RunInContext(string net10Directory, string libDirectory)
+    private static WeakReference RunInContext(string coreClrLibDirectory, string libDirectory)
     {
-        var context = new InjectorsLoadContext(net10Directory, libDirectory);
+        var context = new InjectorsLoadContext(coreClrLibDirectory, libDirectory);
         try
         {
             var injectorsAssembly = context.LoadFromAssemblyPath(Path.Combine(libDirectory, "ModTek.Injectors.dll"));
@@ -95,16 +102,15 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext
                 "Run",
                 BindingFlags.NonPublic | BindingFlags.Static,
                 null,
-                new[] { typeof(Func<string, Assembly>) },
+                new[] { typeof(IInjectorAssemblyLoader), typeof(string) },
                 null
             );
             if (run == null)
             {
-                throw new MissingMethodException(runner.FullName, "Run(Func<string, Assembly>)");
+                throw new MissingMethodException(runner.FullName, "Run(IInjectorAssemblyLoader, string)");
             }
 
-            var loadInjectorAssembly = new Func<string, Assembly>(context.LoadInjectorAssembly);
-            run.Invoke(null, new object[] { loadInjectorAssembly });
+            run.Invoke(null, new object[] { context, coreClrLibDirectory });
         }
         finally
         {

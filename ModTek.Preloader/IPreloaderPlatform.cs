@@ -1,5 +1,5 @@
+using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Reflection;
 using ModTek.Preloader.Harmony12X;
 
@@ -9,19 +9,17 @@ namespace ModTek.Preloader;
 // implementation, so the shared code itself needs no conditional compilation.
 internal interface IPreloaderPlatform
 {
+    string PlatformLibDirectory { get; }
+
     void RunInjectors();
 
     void RegisterShimPatches(DynamicShimInjector shimInjector);
 
-    void SetupAssemblyOriginalPathResolve();
+    Assembly LoadResolvedOriginalAssembly(string assemblyPath);
 
-    string GetHarmonyAssemblyDirectory(string assemblyName);
-
-    IReadOnlyList<string> GetAdditionalCecilSearchDirectories();
+    void RegisterAdditionalOriginalPathResolvers(Func<AssemblyName, Func<string, Assembly>, Assembly> tryResolve);
 
     Assembly LoadIntoDefaultContext(string file, bool applyShim = true);
-
-    void LockFile(FileStream stream);
 
     bool ShouldTrackAssembly(Assembly assembly);
 

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using ModTek.Common;
 using ModTek.Common.Globals;
 using ModTek.Common.Logging;
 using ModTek.Common.Utils;
@@ -11,14 +12,14 @@ namespace ModTek.Injectors;
 
 internal class Runner : IDisposable
 {
-    internal static void Run()
+    internal static void Run(IInjectorAssemblyLoader assemblyLoader, string platformLibDirectory)
     {
-        Run(null);
-    }
+        if (assemblyLoader == null)
+        {
+            throw new ArgumentNullException(nameof(assemblyLoader));
+        }
 
-    internal static void Run(Func<string, Assembly> loadInjectorAssembly)
-    {
-        using var injectorsRunner = new Runner(loadInjectorAssembly ?? Assembly.LoadFile);
+        using var injectorsRunner = new Runner(assemblyLoader, platformLibDirectory);
         if (injectorsRunner.IsUpToDate)
         {
             return;
@@ -39,12 +40,12 @@ internal class Runner : IDisposable
 
     private readonly AssemblyCache _assemblyCache;
     private readonly InjectionCacheManifest _injectionCacheManifest;
-    private readonly Func<string, Assembly> _loadInjectorAssembly;
-    private Runner(Func<string, Assembly> loadInjectorAssembly)
+    private readonly IInjectorAssemblyLoader _assemblyLoader;
+    private Runner(IInjectorAssemblyLoader assemblyLoader, string platformLibDirectory)
     {
-        _assemblyCache = new AssemblyCache();
+        _assemblyCache = new AssemblyCache(platformLibDirectory);
         _injectionCacheManifest = new InjectionCacheManifest();
-        _loadInjectorAssembly = loadInjectorAssembly;
+        _assemblyLoader = assemblyLoader;
     }
 
     private bool IsUpToDate => _injectionCacheManifest.IsUpToDate;
@@ -70,7 +71,7 @@ internal class Runner : IDisposable
         Assembly injector;
         try
         {
-            injector = _loadInjectorAssembly(injectorPath);
+            injector = _assemblyLoader.LoadInjectorAssembly(injectorPath);
         }
         catch (Exception ex)
         {

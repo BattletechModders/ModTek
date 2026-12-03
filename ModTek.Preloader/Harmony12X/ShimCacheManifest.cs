@@ -116,13 +116,7 @@ internal class ShimCacheManifest
     private string DetectAndPatchHarmony(string originalPath)
     {
         // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
-        using var resolver = new DefaultAssemblyResolver();
-        resolver.AddSearchDirectory(Paths.ManagedDirectory);
-        resolver.AddSearchDirectory(Paths.ModTekLibDirectory);
-        foreach (var directory in _platform.GetAdditionalCecilSearchDirectories())
-        {
-            resolver.AddSearchDirectory(directory);
-        }
+        using var resolver = AssemblySearchPolicy.CreateReadOnlyResolver(_platform.PlatformLibDirectory);
         using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver });
         if (!_injector.DetectAndPatchHarmony(assemblyDefinition))
         {

@@ -10,7 +10,6 @@ namespace ModTek.Features.AssembliesLoader;
 
 internal static class CustomAssembliesLoader
 {
-    private static readonly bool IsCoreClr = Type.GetType("System.Runtime.Loader.AssemblyLoadContext") != null;
     private static readonly Dictionary<string, string> registeredAssemblyPaths = new();
     private static Assembly ResolveAssembly(object sender, ResolveEventArgs evt)
     {
@@ -21,8 +20,7 @@ internal static class CustomAssembliesLoader
             Log.Main.Debug?.Log($"Request to resolve custom assembly {assemblyName}");
             if (registeredAssemblyPaths.TryGetValue(assemblyName.Name, out var assemblyPath))
             {
-                // LoadFrom lands in AssemblyLoadContext.Default on CoreCLR, LoadFile would create an isolated context
-                var assembly = IsCoreClr ? Assembly.LoadFrom(assemblyPath) : Assembly.LoadFile(assemblyPath);
+                var assembly = Assembly.LoadFrom(assemblyPath);
                 Log.Main.Info?.Log($"Loaded custom assembly {AssemblyUtils.GetLocationOrName(assembly)}");
                 res = assembly;
             }
@@ -45,16 +43,13 @@ internal static class CustomAssembliesLoader
         {
             yield break;
         }
-        if (!IsCoreClr)
+        try
         {
-            try
-            {
-                AppDomain.CurrentDomain.ReflectionOnlyAssemblyResolve += ResolveAssembly;
-            }
-            catch (PlatformNotSupportedException)
-            {
-                // reflection-only loading is gone on CoreCLR
-            }
+            AppDomain.CurrentDomain.ReflectionOnlyAssemblyResolve += ResolveAssembly;
+        }
+        catch (PlatformNotSupportedException)
+        {
+            // reflection-only loading is gone on CoreCLR
         }
         AppDomain.CurrentDomain.AssemblyResolve += ResolveAssembly;
 
