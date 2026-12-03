@@ -39,3 +39,12 @@
 - Modified assemblies (that were resolved earlier via the resolver) are then written to and loaded from `Mods/.modtek/AssembliesInjected/`.
 - Injections are cached unless the inputs changed, that includes injector assemblies themselves and any files in `Mods/ModTek/Injectors/`.
   Add configuration files for injectors in that folder, so any time a user changes an injector setting, the cache gets invalidated.
+
+## Runtime Library Layout
+
+`Mods/ModTek/lib/` is split into shared libraries plus one subdirectory per target runtime:
+
+- `Mods/ModTek/lib/`: shared assemblies loaded on both runtimes. This includes `netstandard2.0` preloader/injector assemblies as well as `net472` assemblies (such as `ModTek.dll`, `0Harmony12.dll`, `0Harmony109.dll`, and `HarmonyXInterop.dll`) whose APIs work on both Unity Mono and Unity 7 CoreCLR, including through supported shims or fallbacks.
+- `Mods/ModTek/lib/mono472/`: Unity Mono targeting the `.NET Framework 4.7.2` API (`mono472` is Unity Mono, not generic Microsoft .NET Framework). Holds `ModTek.Preloader.Platform.Mono472.dll` and Mono-specific dependencies including Unity Mono's `netstandard.dll` facade (`doorstop_config.ini` points `dll_search_path_override` here so Mono resolves `netstandard.dll` during bootstrap, and `Mono472AssemblyResolver` probes `mono472/` before shared `lib/`).
+- `Mods/ModTek/lib/coreclr10/`: `.NET 10` CoreCLR (Unity 7) platform adapter (`ModTek.Preloader.Platform.CoreCLR10.dll`) and CoreCLR builds of `0Harmony`, `Mono.Cecil`, and `MonoMod.*`, without Mono's `netstandard.dll` facade.
+

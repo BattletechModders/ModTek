@@ -50,6 +50,10 @@ internal static class AssemblySearchPolicy
     internal static DefaultAssemblyResolver CreateReadOnlyResolver(string platformLibDirectory)
     {
         var resolver = new DefaultAssemblyResolver();
+        foreach (var existing in resolver.GetSearchDirectories())
+        {
+            resolver.RemoveSearchDirectory(existing);
+        }
         foreach (var directory in GetSearchDirectories(platformLibDirectory))
         {
             if (Directory.Exists(directory))
