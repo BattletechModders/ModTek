@@ -57,11 +57,22 @@ class AssemblyCache : IAssemblyResolver
     private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(string platformLibDirectory)
     {
         var candidates = new Dictionary<string, AssemblyCandidate>(StringComparer.Ordinal);
-        // this represents the loaded assemblies from the Managed directory when the injectors run
-        string[] alreadyLoadedAssemblies =
-        [
-            "mscorlib", "System", "System.Core", "Mono.Security", "System.Private.CoreLib", "netstandard"
-        ];
+        // Combine assemblies already loaded in the active AppDomain with the baseline runtime assemblies
+        // (needed for root-AppDomain Mono libs when running inside InjectorsAppDomain, and build-time InjectorsTask).
+        var alreadyLoadedAssemblies = new HashSet<string>(
+            [
+                "mscorlib", "System", "System.Core", "Mono.Security", "System.Private.CoreLib", "netstandard"
+            ],
+            StringComparer.OrdinalIgnoreCase
+        );
+        foreach (var loadedAssembly in AppDomain.CurrentDomain.GetAssemblies())
+        {
+            var loadedName = loadedAssembly.GetName().Name;
+            if (!string.IsNullOrEmpty(loadedName))
+            {
+                alreadyLoadedAssemblies.Add(loadedName);
+            }
+        }
         foreach (var searchDirectory in AssemblySearchPolicy.GetSearchDirectories(platformLibDirectory))
         {
             if (!Directory.Exists(searchDirectory))

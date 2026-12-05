@@ -46,8 +46,10 @@ internal class InjectorsAppDomain : MarshalByRefObject
         }
     }
 
-    private sealed class Mono472InjectorAssemblyLoader : IInjectorAssemblyLoader
+    private sealed class Mono472InjectorAssemblyLoader(string platformLibDirectory) : IInjectorAssemblyLoader
     {
+        public string PlatformLibDirectory { get; } = platformLibDirectory;
+
         public Assembly LoadInjectorAssembly(string path)
         {
             return Assembly.LoadFile(path);
@@ -79,6 +81,6 @@ internal class InjectorsAppDomain : MarshalByRefObject
     private void RunInjectors(string mono472Directory, string libDirectory)
     {
         new Mono472AssemblyResolver(mono472Directory, libDirectory).Install();
-        Runner.Run(new Mono472InjectorAssemblyLoader(), mono472Directory);
+        Runner.Run(new Mono472InjectorAssemblyLoader(mono472Directory));
     }
 }

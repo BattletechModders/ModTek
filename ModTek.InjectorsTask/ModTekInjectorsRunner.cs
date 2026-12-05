@@ -65,6 +65,7 @@ public class ModTekInjectorsRunner : Task
         var currentDomain = AppDomain.CurrentDomain;
         currentDomain.AssemblyResolve += (_, args) =>
         {
+            // RequestingAssembly can be null for dynamic/unattributed loads; skip empty names cleanly
             var requestingName = args.RequestingAssembly?.FullName;
             var resolvingName = new AssemblyName(args.Name);
             var name = resolvingName.Name;
@@ -103,7 +104,7 @@ public class ModTekInjectorsRunner : Task
             return null;
         };
 
-        Runner.Run(new MsBuildInjectorAssemblyLoader(), platformDirectory);
+        Runner.Run(new MsBuildInjectorAssemblyLoader(platformDirectory));
 
         var referencePathsToAdd = new List<ITaskItem>();
         var referencePathsToDelete = new List<ITaskItem>();
@@ -125,8 +126,10 @@ public class ModTekInjectorsRunner : Task
         ReferencePathsToAdd = referencePathsToAdd.ToArray();
     }
 
-    private sealed class MsBuildInjectorAssemblyLoader : IInjectorAssemblyLoader
+    private sealed class MsBuildInjectorAssemblyLoader(string platformLibDirectory) : IInjectorAssemblyLoader
     {
+        public string PlatformLibDirectory { get; } = platformLibDirectory;
+
         public Assembly LoadInjectorAssembly(string path)
         {
             return Assembly.LoadFrom(path);
