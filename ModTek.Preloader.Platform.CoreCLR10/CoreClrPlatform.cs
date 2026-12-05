@@ -24,6 +24,8 @@ internal class CoreClrPlatform : IPreloaderPlatform
 
     public string PlatformLibDirectory => _coreClrLibDirectory;
 
+    public bool EnforcesAccessChecks => true;
+
     public void RunInjectors()
     {
         InjectorsLoadContext.Run(_coreClrLibDirectory, _libDirectory);
