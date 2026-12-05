@@ -52,6 +52,31 @@ internal class SimpleInjection
             ?? throw new ArgumentException($"Unable to resolve type {addition.ToType} in assembly {addition.InAssembly}");
     }
 
+    // On CoreCLR, mscorlib/System/System.Core are facades that forward their types (System.Object lives in
+    // System.Private.CoreLib), and ModuleDefinition.GetType does not follow forwarders. Reference the type through the
+    // forwarding assembly, as a Mono-built assembly does, so the injected field keeps the game's own mscorlib reference.
+    private static TypeReference ForwardedType(ModuleDefinition module, string typeName)
+    {
+        var exported = module.ExportedTypes.FirstOrDefault(e => e.IsForwarder && e.FullName == typeName);
+        if (exported == null)
+        {
+            return null;
+        }
+        var definition = exported.Resolve();
+        var reference = new TypeReference(exported.Namespace, exported.Name, module, module.Assembly.Name)
+        {
+            IsValueType = definition?.IsValueType ?? false
+        };
+        if (definition != null)
+        {
+            foreach (var parameter in definition.GenericParameters)
+            {
+                reference.GenericParameters.Add(new GenericParameter(parameter.Name, reference));
+            }
+        }
+        return reference;
+    }
+
     internal void Inject(AddField fieldAddition)
     {
         var typeReference = ResolveType(fieldAddition.OfType);
@@ -168,7 +193,7 @@ internal class SimpleInjection
         }
 
         TypeReference typeReference = _resolveInModules
-            .Select(m => m.GetType(typeName))
+            .Select(m => m.GetType(typeName) ?? ForwardedType(m, typeName))
             .FirstOrDefault(t => t !=null);
         if (typeReference == null)
         {
