@@ -29,3 +29,15 @@ Code includes configuration, e.g. csproj files.
     cannot be verified automatically and therefore need human static analysis.
   - Another reason is that AI cannot think and has trouble prioritizing and selecting good solutions.
     Design choices and architectural decisions require humans.
+
+## Building and verifying
+
+All projects import `CommonBase.props`, which requires `$(BattleTechGameDir)` to point at a BattleTech directory containing `BattleTech_Data/Managed/`. Build outputs (DLLs, `doorstop_config.ini`, `run.sh`, native Doorstop binaries) are copied directly into `$(BattleTechGameDir)`.
+
+- **Build safely against a staging folder** instead of a live game install when testing automated builds or PRs:
+  ```bash
+  dotnet build ModTek.slnx --configuration Release -p:BattleTechGameDir=<staging-dir> --no-incremental
+  ```
+- **IDE setup:** Copy `CHANGEME.Directory.Build.props` above the repository as `Directory.Build.props`. Never commit `Directory.Build.props` or machine-specific paths.
+- **Dependencies:** NuGet versions are centrally managed in `Directory.Packages.props` (`ManagePackageVersionsCentrally = true`). Do not add per-project package `<Version>` overrides.
+- **PR reporting:** State explicitly what was checked after your last edit — compiled build (command, exit code, warnings), offline script/Cecil check, or a live BattleTech launch checking `Mods/.modtek/` logs. Do not imply runtime verification from compilation alone.
