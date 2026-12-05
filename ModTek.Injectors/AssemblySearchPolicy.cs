@@ -8,6 +8,16 @@ namespace ModTek.Injectors;
 
 internal static class AssemblySearchPolicy
 {
+    internal static IReadOnlyList<string> GetModTekLibDirectories(string platformLibDirectory)
+    {
+        if (string.IsNullOrEmpty(platformLibDirectory))
+        {
+            return new[] { Paths.ModTekLibDirectory };
+        }
+
+        return new[] { Paths.ModTekLibDirectory, platformLibDirectory };
+    }
+
     internal static IReadOnlyList<string> GetSearchDirectories(string platformLibDirectory)
     {
         if (string.IsNullOrEmpty(platformLibDirectory))

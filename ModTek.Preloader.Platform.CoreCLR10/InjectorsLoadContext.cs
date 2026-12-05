@@ -22,6 +22,8 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext, IInjectorAssem
         _libDirectory = libDirectory;
     }
 
+    public string PlatformLibDirectory => _coreClrLibDirectory;
+
     public Assembly LoadInjectorAssembly(string path)
     {
         _injectorDirectory = Path.GetDirectoryName(path);
@@ -102,15 +104,15 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext, IInjectorAssem
                 "Run",
                 BindingFlags.NonPublic | BindingFlags.Static,
                 null,
-                new[] { typeof(IInjectorAssemblyLoader), typeof(string) },
+                new[] { typeof(IInjectorAssemblyLoader) },
                 null
             );
             if (run == null)
             {
-                throw new MissingMethodException(runner.FullName, "Run(IInjectorAssemblyLoader, string)");
+                throw new MissingMethodException(runner.FullName, "Run(IInjectorAssemblyLoader)");
             }
 
-            run.Invoke(null, new object[] { context, coreClrLibDirectory });
+            run.Invoke(null, new object[] { context });
         }
         finally
         {
