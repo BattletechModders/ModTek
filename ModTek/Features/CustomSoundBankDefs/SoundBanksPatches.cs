@@ -195,11 +195,12 @@ internal static class LoadedAudioBank_LoadBankExternal
             return false;
         }
 
-        if(!File.Exists(soundBank.filename))
+        if (!File.Exists(soundBank.filename))
         {
             Log.Main.Warning?.Log($"Soundbank {soundBank.filename} does not exists");
             return false;
-        };
+        }
+        ;
         byte[] content;
         try
         {
