@@ -9,7 +9,6 @@ using ModTek.Preloader.Harmony12X;
 namespace ModTek.Preloader;
 
 // Runtime adapter for Unity Mono targeting the .NET Framework 4.7.2 API (mono472).
-// Includes minimal Microsoft .NET Framework fallbacks in InjectorsAppDomain/ShimInjectorPatches for offline verification.
 internal class Mono472Platform : IPreloaderPlatform
 {
     private readonly string _mono472Directory;
@@ -19,6 +18,7 @@ internal class Mono472Platform : IPreloaderPlatform
     {
         _mono472Directory = mono472Directory;
         _libDirectory = libDirectory;
+        AssemblyUtils.ActualLocationProvider = a => a.CodeBase;
     }
 
     public string PlatformLibDirectory => _mono472Directory;

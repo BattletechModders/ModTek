@@ -30,28 +30,12 @@ internal static class ShimInjectorPatches
         }
 
         var harmony = new HarmonyLib.Harmony("ModTekPreloader.Harmony12X");
-        if (IsMono)
-        {
-            harmony.PatchAll(typeof(AssemblyLoadPatches));
-        }
-        else
-        {
-            harmony.PatchAll(typeof(MicrosoftAssemblyLoadPatches));
-        }
+        harmony.PatchAll(typeof(AssemblyLoadPatches));
         if (Config.Instance.Harmony12XFakeAssemblyLocationEnabled)
         {
-            if (IsMono)
-            {
-                harmony.PatchAll(typeof(AssemblyLocationPatch));
-            }
-            else
-            {
-                harmony.PatchAll(typeof(MicrosoftRuntimeAssemblyLocationPatch));
-            }
+            harmony.PatchAll(typeof(AssemblyLocationPatch));
         }
     }
-
-    private static readonly bool IsMono = Type.GetType("Mono.Runtime") != null;
 
     private static void InjectPath(ref string assemblyFile)
     {
@@ -117,34 +101,6 @@ internal static class ShimInjectorPatches
             {
                 Logger.Main.Log("Exception injecting shim: " + e);
             }
-        }
-    }
-
-    // Microsoft's CLR has no Assembly.LoadFrom(string, bool) or AppDomain.LoadAssembly* overloads
-    private static class MicrosoftAssemblyLoadPatches
-    {
-        [HarmonyPatch(typeof(Assembly), nameof(Assembly.LoadFrom), typeof(string))]
-        [HarmonyPrefix]
-        private static void LoadFrom_Prefix(ref string assemblyFile)
-        {
-            InjectPath(ref assemblyFile);
-        }
-    }
-
-    // Microsoft's CLR RuntimeAssembly overrides Assembly.Location, so the base patch alone has no effect there
-    private static class MicrosoftRuntimeAssemblyLocationPatch
-    {
-        private static MethodBase TargetMethod()
-        {
-            var runtimeAssembly = Type.GetType("System.Reflection.RuntimeAssembly");
-            return runtimeAssembly?.GetProperty("Location", BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod();
-        }
-
-        [HarmonyPatch]
-        [HarmonyPrefix]
-        private static bool Location(Assembly __instance, ref string __result)
-        {
-            return FakeLocation(__instance, ref __result);
         }
     }
 
