@@ -1,4 +1,4 @@
-﻿using BattleTech;
+using BattleTech;
 using ModTek.Features.CustomResources;
 using ModTek.Features.Manifest.BTRL;
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using HBS.Logging;
 using ModTek.Common.Utils;
 

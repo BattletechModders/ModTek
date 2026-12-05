@@ -1,4 +1,4 @@
-﻿using BattleTech;
+using BattleTech;
 using ModTek.Features.Manifest.BTRL;
 
 namespace ModTek.Public;

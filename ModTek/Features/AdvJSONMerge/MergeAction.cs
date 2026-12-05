@@ -1,4 +1,4 @@
-﻿namespace ModTek.Features.AdvJSONMerge;
+namespace ModTek.Features.AdvJSONMerge;
 
 internal enum MergeAction
 {

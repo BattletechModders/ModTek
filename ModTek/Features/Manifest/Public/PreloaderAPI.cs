@@ -1,4 +1,4 @@
-﻿using ModTek.Features.Manifest;
+using ModTek.Features.Manifest;
 
 // ReSharper disable once CheckNamespace
 // ReSharper disable once UnusedMember.Global

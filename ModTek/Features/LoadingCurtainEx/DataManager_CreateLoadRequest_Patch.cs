@@ -1,4 +1,4 @@
-﻿using BattleTech.Data;
+using BattleTech.Data;
 using ModTek.Util.Stopwatch;
 
 namespace ModTek.Features.LoadingCurtainEx;

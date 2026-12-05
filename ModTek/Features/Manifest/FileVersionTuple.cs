@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using BattleTech;
 using ModTek.Features.Manifest.MDD;
 using ModTek.Misc;

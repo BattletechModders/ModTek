@@ -1,4 +1,4 @@
-﻿using fastJSON;
+using fastJSON;
 using ModTek.Util.Stopwatch;
 
 namespace ModTek.Features.Profiler.Patches;

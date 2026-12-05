@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using HBS.Logging;
 using UnityEngine;
 using Logger = HBS.Logging.Logger;

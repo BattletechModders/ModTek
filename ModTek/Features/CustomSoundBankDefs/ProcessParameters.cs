@@ -1,4 +1,4 @@
-﻿namespace ModTek.Features.CustomSoundBankDefs;
+namespace ModTek.Features.CustomSoundBankDefs;
 
 internal class ProcessParameters
 {

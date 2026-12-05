@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using ModTek.Util.Stopwatch;
 
 namespace ModTek.Features.Logging;
