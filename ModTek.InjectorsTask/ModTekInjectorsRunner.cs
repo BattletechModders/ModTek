@@ -81,15 +81,12 @@ public class ModTekInjectorsRunner : Task
                 return assembly;
             }
 
-            // prefer runtime-specific platform dependencies, never shadowing CoreCLR's BCL with Mono facades
-            if (!isCoreClr || !IsBclAssembly(name))
+            // prefer runtime-specific platform dependencies (Mono.Cecil, Harmony, MonoMod live under mono472/ or coreclr10/)
+            var platformPath = Path.Combine(platformDirectory, name + ".dll");
+            if (File.Exists(platformPath))
             {
-                var platformPath = Path.Combine(platformDirectory, name + ".dll");
-                if (File.Exists(platformPath))
-                {
-                    Log.LogMessage($"Loading assembly {platformPath} for {requestingName}");
-                    return Assembly.LoadFrom(platformPath);
-                }
+                Log.LogMessage($"Loading assembly {platformPath} for {requestingName}");
+                return Assembly.LoadFrom(platformPath);
             }
 
             // if we can provide the missing dll from shared lib/, return it
@@ -126,15 +123,6 @@ public class ModTekInjectorsRunner : Task
         }
         ReferencePathsToDelete = referencePathsToDelete.ToArray();
         ReferencePathsToAdd = referencePathsToAdd.ToArray();
-    }
-
-    private static bool IsBclAssembly(string name)
-    {
-        return string.Equals(name, "netstandard", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, "mscorlib", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, "System", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase);
     }
 
     private sealed class MsBuildInjectorAssemblyLoader : IInjectorAssemblyLoader

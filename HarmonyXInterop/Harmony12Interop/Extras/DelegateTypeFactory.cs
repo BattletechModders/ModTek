@@ -19,8 +19,8 @@ namespace Harmony
 
 		static readonly Type[] DefineDynamicAssemblyParamTypes = { typeof(AssemblyName), typeof(AssemblyBuilderAccess) };
 		static readonly MethodInfo DefineDynamicAssemblyMethod =
-			typeof(AssemblyBuilder).GetMethod("DefineDynamicAssembly", BindingFlags.Public | BindingFlags.Static, null, DefineDynamicAssemblyParamTypes, null)
-			?? typeof(AppDomain).GetMethod("DefineDynamicAssembly", BindingFlags.Public | BindingFlags.Instance, null, DefineDynamicAssemblyParamTypes, null);
+			typeof(AssemblyBuilder).GetMethod(nameof(AssemblyBuilder.DefineDynamicAssembly), BindingFlags.Public | BindingFlags.Static, null, DefineDynamicAssemblyParamTypes, null)
+			?? typeof(AppDomain).GetMethod(nameof(AppDomain.DefineDynamicAssembly), BindingFlags.Public | BindingFlags.Instance, null, DefineDynamicAssemblyParamTypes, null);
 
 		// AppDomain.DefineDynamicAssembly does not exist on CoreCLR, and AssemblyBuilder.DefineDynamicAssembly
 		// does not exist on older Mono, so probe for either once at runtime.

@@ -12,13 +12,14 @@ public static class PlatformEntry
         // this assembly lives in <lib>/coreclr10 on CoreCLR, <lib> is its parent
         var coreClrLibDir = Path.GetDirectoryName(typeof(PlatformEntry).Assembly.Location);
         var libDir = Path.GetFullPath(Path.Combine(coreClrLibDir, ".."));
-        CoreClrAssemblyResolver.Install(coreClrLibDir, libDir);
-        RunCore(coreClrLibDir, libDir);
+        var resolver = new CoreClrAssemblyResolver(coreClrLibDir, libDir);
+        resolver.Install();
+        RunCore(resolver, coreClrLibDir, libDir);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void RunCore(string coreClrLibDir, string libDir)
+    private static void RunCore(CoreClrAssemblyResolver resolver, string coreClrLibDir, string libDir)
     {
-        Loader.Preloader.Run(new CoreClrPlatform(coreClrLibDir, libDir));
+        Loader.Preloader.Run(new CoreClrPlatform(resolver, coreClrLibDir, libDir));
     }
 }
