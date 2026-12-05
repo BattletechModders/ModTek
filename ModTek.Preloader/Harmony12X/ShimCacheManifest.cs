@@ -21,7 +21,8 @@ internal class ShimCacheManifest
     {
         _platform = platform;
         _injector = injector;
-        manifestHeader = InjectionCacheManifest.GetActualManifestContent();
+        // the version token invalidates caches written before the shim step also added IgnoresAccessChecksTo
+        manifestHeader = "shim-v2 " + InjectionCacheManifest.GetActualManifestContent();
         Load();
     }
 
@@ -89,7 +90,7 @@ internal class ShimCacheManifest
         }
 
         var begin = DateTime.Now;
-        var shimmedPath = DetectAndPatchHarmony(originalAbsolutePath);
+        var shimmedPath = PatchAndSave(originalAbsolutePath);
         var absolutePath = shimmedPath ?? originalAbsolutePath;
         data[originalPath] = new CacheEntry(time, originalPath, absolutePath);
         Save();
@@ -113,12 +114,23 @@ internal class ShimCacheManifest
         Logger.Main.Log(text);
     }
 
-    private string DetectAndPatchHarmony(string originalPath)
+    private string PatchAndSave(string originalPath)
     {
         // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
         using var resolver = AssemblySearchPolicy.CreateReadOnlyResolver(_platform.PlatformLibDirectory);
+        // writing can resolve a referenced type (an enum-typed parameter default, for one), and a mod may reference
+        // another mod: fall back to the DLLs in the folders of the assemblies loaded so far (dependencies load first)
+        resolver.ResolveFailure += (_, reference) =>
+            AssemblyOriginalPathTracker.TryGetLocation(reference.Name, out var location)
+                ? AssemblyDefinition.ReadAssembly(location, new ReaderParameters { AssemblyResolver = resolver })
+                : null;
         using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver });
-        if (!_injector.DetectAndPatchHarmony(assemblyDefinition))
+        // access grants go to mod assemblies only: never the game's own (Managed, AssembliesInjected) nor ModTek's,
+        // which is built with IgnoresAccessChecksTo
+        var patched = IsModAssembly(originalPath)
+            ? _injector.PatchModAssembly(assemblyDefinition)
+            : _injector.DetectAndPatchHarmony(assemblyDefinition);
+        if (!patched)
         {
             return null;
         }
@@ -127,6 +139,18 @@ internal class ShimCacheManifest
         Logger.Main.Log($"Saving shimmed assembly to `{FileUtils.GetRelativePath(path)}`.");
         assemblyDefinition.Write(path);
         return path;
+    }
+
+    private static bool IsModAssembly(string absolutePath)
+    {
+        return IsUnder(absolutePath, Paths.ModsDirectory)
+            && !IsUnder(absolutePath, Paths.ModTekDirectory)
+            && !IsUnder(absolutePath, Paths.DotModTekDirectory);
+    }
+
+    private static bool IsUnder(string path, string directory)
+    {
+        return path.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     private class CacheEntry : IComparable<CacheEntry>, IEquatable<CacheEntry>
