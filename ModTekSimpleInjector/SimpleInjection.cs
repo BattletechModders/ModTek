@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -18,8 +18,7 @@ internal class SimpleInjection
         string sourceFile,
         IAssemblyResolver resolver,
         MemberAddition addition
-    )
-    {
+    ) {
         Console.WriteLine($"Processing {addition}");
         var assemblyName = new AssemblyNameReference(addition.InAssembly, null);
 
@@ -44,13 +43,38 @@ internal class SimpleInjection
         modules.Add(resolver.Resolve(new AssemblyNameReference("System.Core", null)).MainModule);
         _resolveInModules = modules.ToArray();
 
-        _customAttribute = CreateCustomAttribute(_moduleDefinition, "ModTekSimpleInjector", "InjectedAttribute", [
+        _customAttribute = CreateCustomAttribute(_moduleDefinition,"ModTekSimpleInjector", "InjectedAttribute", [
             new ParameterInfo("source", sourceFile),
             new ParameterInfo("comment", addition.Comment)
         ]);
 
         _typeDefinition = _moduleDefinition.GetType(addition.ToType)
             ?? throw new ArgumentException($"Unable to resolve type {addition.ToType} in assembly {addition.InAssembly}");
+    }
+
+    // On CoreCLR, mscorlib/System/System.Core are facades that forward their types (System.Object lives in
+    // System.Private.CoreLib), and ModuleDefinition.GetType does not follow forwarders. Reference the type through the
+    // forwarding assembly, as a Mono-built assembly does, so the injected field keeps the game's own mscorlib reference.
+    private static TypeReference ForwardedType(ModuleDefinition module, string typeName)
+    {
+        var exported = module.ExportedTypes.FirstOrDefault(e => e.IsForwarder && e.FullName == typeName);
+        if (exported == null)
+        {
+            return null;
+        }
+        var definition = exported.Resolve();
+        var reference = new TypeReference(exported.Namespace, exported.Name, module, module.Assembly.Name)
+        {
+            IsValueType = definition?.IsValueType ?? false
+        };
+        if (definition != null)
+        {
+            foreach (var parameter in definition.GenericParameters)
+            {
+                reference.GenericParameters.Add(new GenericParameter(parameter.Name, reference));
+            }
+        }
+        return reference;
     }
 
     internal void Inject(AddField fieldAddition)
@@ -82,8 +106,7 @@ internal class SimpleInjection
         string @namespace,
         string name,
         ParameterInfo[] parameters
-    )
-    {
+    ) {
         var attributeTypeDefinition = moduleDefinition.GetType(@namespace, name);
         if (attributeTypeDefinition == null)
         {
@@ -170,8 +193,8 @@ internal class SimpleInjection
         }
 
         TypeReference typeReference = _resolveInModules
-            .Select(m => m.GetType(typeName))
-            .FirstOrDefault(t => t != null);
+            .Select(m => m.GetType(typeName) ?? ForwardedType(m, typeName))
+            .FirstOrDefault(t => t !=null);
         if (typeReference == null)
         {
             throw new ArgumentException($"Unable to resolve type {typeName}");
