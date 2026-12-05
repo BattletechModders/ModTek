@@ -23,6 +23,8 @@ internal class Mono472Platform : IPreloaderPlatform
 
     public string PlatformLibDirectory => _mono472Directory;
 
+    public bool EnforcesAccessChecks => false;
+
     public void RunInjectors()
     {
         InjectorsAppDomain.Run(_mono472Directory, _libDirectory);
