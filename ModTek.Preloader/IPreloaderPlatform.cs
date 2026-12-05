@@ -11,6 +11,10 @@ internal interface IPreloaderPlatform
 {
     string PlatformLibDirectory { get; }
 
+    // True where the runtime enforces member access for code built against publicized references (CoreCLR), so the
+    // shim step must add IgnoresAccessChecksTo to mod assemblies; Mono skips the checks.
+    bool EnforcesAccessChecks { get; }
+
     void RunInjectors();
 
     void RegisterShimPatches(DynamicShimInjector shimInjector);

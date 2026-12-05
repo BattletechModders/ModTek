@@ -16,6 +16,7 @@ namespace ModTek.Preloader.Harmony12X;
 internal class DynamicShimInjector
 {
     private readonly ShimCacheManifest cache;
+    private readonly bool addIgnoresAccessChecks;
 
     internal static void Setup(IPreloaderPlatform platform)
     {
@@ -26,6 +27,7 @@ internal class DynamicShimInjector
     private DynamicShimInjector(IPreloaderPlatform platform)
     {
         Logger.Main.Log("Setting up HarmonyX interoperability");
+        addIgnoresAccessChecks = platform.EnforcesAccessChecks;
 
         Logger.Main.Log($"Preloading supported Harmony12X assemblies from `{FileUtils.GetRelativePath(Paths.ModTekLibDirectory)}`.");
         foreach (var harmonyVersion in HarmonyVersion.SupportedVersions)
@@ -44,6 +46,15 @@ internal class DynamicShimInjector
         }
 
         cache = new ShimCacheManifest(platform, this);
+    }
+
+    // The shim step for one mod assembly: relinks old Harmony references and, where the runtime enforces access checks,
+    // adds IgnoresAccessChecksTo for the assemblies it references. True when the definition changed.
+    internal bool PatchModAssembly(AssemblyDefinition assemblyDefinition)
+    {
+        var relinked = DetectAndPatchHarmony(assemblyDefinition);
+        var accessGranted = addIgnoresAccessChecks && AccessChecksInjector.AddIgnoresAccessChecksTo(assemblyDefinition);
+        return relinked || accessGranted;
     }
 
     internal bool DetectAndPatchHarmony(AssemblyDefinition assemblyDefinition)
@@ -102,7 +113,7 @@ internal class DynamicShimInjector
         }
 
         var begin = DateTime.Now;
-        if (!DetectAndPatchHarmony(definition))
+        if (!PatchModAssembly(definition))
         {
             return;
         }
