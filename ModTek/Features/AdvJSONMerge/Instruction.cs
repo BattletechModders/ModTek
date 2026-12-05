@@ -102,13 +102,16 @@ internal class Instruction
         }
     }
 
+    // Newtonsoft 13's JsonPath internals take settings where 10 took a bool errorWhenNoMatch.
+    private static readonly JsonSelectSettings NoErrorWhenNoMatch = new() { ErrorWhenNoMatch = false };
+
     private List<JToken> GetOrCreateJTokens(JToken root)
     {
         var jPath = new JPath(JSONPath);
 
         if (!AutoCreateProperty)
         {
-            return JPath.Evaluate(jPath.Filters, root, root, false).ToList();
+            return JPath.Evaluate(jPath.Filters, root, root, NoErrorWhenNoMatch).ToList();
         }
 
         var filterCount = jPath.Filters.Count;
@@ -134,7 +137,7 @@ internal class Instruction
         for (var index = 0; index < lastIndex; index++)
         {
             var filter = jPath.Filters[index];
-            tmpTokens = filter.ExecuteFilter(root, tmpTokens, false);
+            tmpTokens = filter.ExecuteFilter(root, tmpTokens, NoErrorWhenNoMatch);
         }
 
         var defaultValue = GetDefaultValueForAction();
@@ -142,7 +145,7 @@ internal class Instruction
         var tokens = new List<JToken>();
         foreach (var parentToken in tmpTokens)
         {
-            var found = fieldFilter.ExecuteFilter(root, new[] { parentToken }, false).SingleOrDefault();
+            var found = fieldFilter.ExecuteFilter(root, new[] { parentToken }, NoErrorWhenNoMatch).SingleOrDefault();
             if (found == null)
             {
                 if (parentToken is not JObject parentObject)

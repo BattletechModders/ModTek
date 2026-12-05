@@ -12,8 +12,9 @@
   </Target>
 
   <PropertyGroup>
-    <!-- avoids IgnoresAccessChecksToAttribute warnings -->
-    <PublicizerRuntimeStrategies>Unsafe</PublicizerRuntimeStrategies>
+    <!-- Unsafe alone relies on Mono skipping access checks; CoreCLR (Unity 7) enforces them and honours
+         IgnoresAccessChecksTo (TypeAccessException NullableLogger -> HBS.Logging.Logger+LogImpl without it) -->
+    <PublicizerRuntimeStrategies>Unsafe;IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
   </PropertyGroup>
   <ItemGroup>
     <!-- Allows to access internal and private members without Harmony Traverse, do not use if inheriting from classes made public -->
@@ -61,9 +62,12 @@
     <Reference Include="Mono.Data.Sqlite">
       <Private>False</Private>
     </Reference>
-    <Reference Include="Newtonsoft.Json">
-      <Private>False</Private>
-    </Reference>
+    <!-- Built against the game's Newtonsoft.Json 13 (UCU), not retail's 10.0.3: ModTek's JSON merges call JsonPath
+         internals whose signatures changed in 13. The game provides the assembly at runtime. -->
+    <PackageReference Include="Newtonsoft.Json">
+      <PrivateAssets>All</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
     
     <Reference Include="Unity.TextMeshPro">
       <Private>False</Private>

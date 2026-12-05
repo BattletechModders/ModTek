@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.Versioning;
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
+using ModTek.Common;
 using ModTek.Injectors;
 
 namespace ModTek.InjectorsTask;
@@ -56,24 +57,40 @@ public class ModTekInjectorsRunner : Task
     {
         var executingAssembly = Assembly.GetExecutingAssembly();
         var applicationDirectory = Path.GetDirectoryName(executingAssembly.Location)!;
+        var isCoreClr = Type.GetType("System.Runtime.Loader.AssemblyLoadContext") != null
+                        || Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader") != null;
+        var platformDirectory = Path.Combine(applicationDirectory, isCoreClr ? "coreclr10" : "mono472");
 
-        // works on .NET 9 (transparently uses AssemblyLoadContext) and .NET Framework 4.7.2
+        // works on .NET 10 (transparently uses AssemblyLoadContext) and .NET Framework 4.7.2
         var currentDomain = AppDomain.CurrentDomain;
         currentDomain.AssemblyResolve += (_, args) =>
         {
-            var requestingName = args.RequestingAssembly.FullName;
+            var requestingName = args.RequestingAssembly?.FullName;
             var resolvingName = new AssemblyName(args.Name);
+            var name = resolvingName.Name;
+            if (string.IsNullOrEmpty(name))
+            {
+                return null;
+            }
 
             // sometimes assemblies loaded without a public token can't resolve against requests that require a public token
             // so lets compare only the name
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies().Where(a => resolvingName.Name == a.GetName().Name))
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies().Where(a => name == a.GetName().Name))
             {
                 Log.LogMessage($"Returning already loaded assembly {assembly.Location} for {requestingName}");
                 return assembly;
             }
 
-            // if we can provide the missing dll, return it
-            var path = Path.Combine(applicationDirectory, resolvingName.Name + ".dll");
+            // prefer runtime-specific platform dependencies (Mono.Cecil, Harmony, MonoMod live under mono472/ or coreclr10/)
+            var platformPath = Path.Combine(platformDirectory, name + ".dll");
+            if (File.Exists(platformPath))
+            {
+                Log.LogMessage($"Loading assembly {platformPath} for {requestingName}");
+                return Assembly.LoadFrom(platformPath);
+            }
+
+            // if we can provide the missing dll from shared lib/, return it
+            var path = Path.Combine(applicationDirectory, name + ".dll");
             if (File.Exists(path))
             {
                 Log.LogMessage($"Loading assembly {path} for {requestingName}");
@@ -82,11 +99,11 @@ public class ModTekInjectorsRunner : Task
             }
 
             // not good
-            Log.LogWarning($"Could not find assembly {resolvingName.Name} for {requestingName}");
+            Log.LogWarning($"Could not find assembly {name} for {requestingName}");
             return null;
         };
 
-        Runner.Run();
+        Runner.Run(new MsBuildInjectorAssemblyLoader(), platformDirectory);
 
         var referencePathsToAdd = new List<ITaskItem>();
         var referencePathsToDelete = new List<ITaskItem>();
@@ -106,5 +123,13 @@ public class ModTekInjectorsRunner : Task
         }
         ReferencePathsToDelete = referencePathsToDelete.ToArray();
         ReferencePathsToAdd = referencePathsToAdd.ToArray();
+    }
+
+    private sealed class MsBuildInjectorAssemblyLoader : IInjectorAssemblyLoader
+    {
+        public Assembly LoadInjectorAssembly(string path)
+        {
+            return Assembly.LoadFrom(path);
+        }
     }
 }

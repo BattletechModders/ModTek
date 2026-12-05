@@ -35,7 +35,40 @@ internal static class ShimInjectorPatches
         {
             harmony.PatchAll(typeof(AssemblyLocationPatch));
         }
-        AssemblyOriginalPathTracker.SetupAssemblyResolve();
+    }
+
+    private static void InjectPath(ref string assemblyFile)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(assemblyFile))
+            {
+                return;
+            }
+
+            assemblyFile = Path.GetFullPath(assemblyFile);
+            if (assemblyFile.StartsWith(Paths.AssembliesShimmedDirectory))
+            {
+                return;
+            }
+
+            AssemblyOriginalPathTracker.AddAssemblyPathsInSameDirectory(assemblyFile);
+            _shimInjector.InjectShimIfNecessary(ref assemblyFile);
+        }
+        catch (Exception e)
+        {
+            Logger.Main.Log("Exception injecting shim: " + e);
+        }
+    }
+
+    private static bool FakeLocation(Assembly assembly, ref string result)
+    {
+        if (AssemblyOriginalPathTracker.TryGetLocation(assembly.GetName().Name, out var path))
+        {
+            result = path;
+            return false;
+        }
+        return true;
     }
 
     // nesting avoids this being loaded by Utilities.BuildExtensionMethodCacheForType
@@ -45,26 +78,7 @@ internal static class ShimInjectorPatches
         [HarmonyPrefix]
         private static void LoadFrom_Prefix(ref string assemblyFile)
         {
-            try
-            {
-                if (string.IsNullOrEmpty(assemblyFile))
-                {
-                    return;
-                }
-
-                assemblyFile = Path.GetFullPath(assemblyFile);
-                if (assemblyFile.StartsWith(Paths.AssembliesShimmedDirectory))
-                {
-                    return;
-                }
-
-                AssemblyOriginalPathTracker.AddAssemblyPathsInSameDirectory(assemblyFile);
-                _shimInjector.InjectShimIfNecessary(ref assemblyFile);
-            }
-            catch (Exception e)
-            {
-                Logger.Main.Log("Exception injecting shim: " + e);
-            }
+            InjectPath(ref assemblyFile);
         }
 
         [HarmonyPatch(typeof(AppDomain), "LoadAssembly", MethodType.Normal)]
@@ -98,12 +112,7 @@ internal static class ShimInjectorPatches
         [HarmonyPrefix]
         private static bool Location(Assembly __instance, ref string __result)
         {
-            if (AssemblyOriginalPathTracker.TryGetLocation(__instance.GetName().Name, out var path))
-            {
-                __result = path;
-                return false;
-            }
-            return true;
+            return FakeLocation(__instance, ref __result);
         }
     }
 }

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\CommonBattleTech.props" />
+  <Import Project="..\CommonNetStandard.props" />
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
@@ -27,15 +27,30 @@
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="HarmonyX" />
-    <PackageReference Include="MonoMod.RuntimeDetour" /> <!-- patch RuntimeDetour to a newer version than HarmonyX provides -->
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.Mono472" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.CoreCLR10" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all"  />
+    <PackageReference Include="GitVersion.MsBuild">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="HarmonyX">
+      <PrivateAssets>All</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="MonoMod.RuntimeDetour">
+      <PrivateAssets>All</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <!-- we only care about Mono.Cecil but HarmonyX pins the version -->
+    <Reference Include="Mono.Cecil">
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
-    <ProjectReference Include="..\HarmonyXInterop\Harmony109Interop\Harmony109Interop.csproj" Private="false" ExcludeAssets="all" />
-    <ProjectReference Include="..\HarmonyXInterop\Harmony12Interop\Harmony12Interop.csproj" Private="false" ExcludeAssets="all" />
-    <ProjectReference Include="..\HarmonyXInterop\HarmonyXInterop\HarmonyXInterop.csproj" Private="false" ExcludeAssets="all" />
   </ItemGroup>
 </Project>

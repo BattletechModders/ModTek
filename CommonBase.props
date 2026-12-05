@@ -12,6 +12,8 @@
 
   <PropertyGroup>
     <ModTekLibDir>$(BattleTechGameDir)\Mods\ModTek\lib\</ModTekLibDir>
+    <ModTekMonoLibDir>$(ModTekLibDir)mono472\</ModTekMonoLibDir>
+    <ModTekCoreClrLibDir>$(ModTekLibDir)coreclr10\</ModTekCoreClrLibDir>
   </PropertyGroup>
 
   <ItemGroup>

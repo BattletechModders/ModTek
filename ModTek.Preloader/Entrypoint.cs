@@ -1,8 +1,7 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
-using ModTek.Preloader.Loader;
-using Logger = ModTek.Preloader.Logger;
 
 // ReSharper disable once CheckNamespace
 namespace Doorstop;
@@ -15,7 +14,7 @@ class Entrypoint
     {
         try
         {
-            Preloader.Run();
+            Run();
         }
         catch (Exception e)
         {
@@ -41,8 +40,42 @@ class Entrypoint
                 message += string.Join(Environment.NewLine, e2.LoaderExceptions.Select(x => x.ToString()));
             }
             try { Console.Error.WriteLine(message); } catch { /* ignored */ }
-            try { Logger.Main.Log(message); } catch { /* ignored */ }
+            try { AppendPreloaderLog(message); } catch { /* ignored */ }
             Environment.Exit(0);
         }
+    }
+
+    // kept separate from Start() so test harnesses can invoke it and inspect exceptions
+    internal static void Run()
+    {
+        var isCoreClr = Type.GetType("System.Runtime.Loader.AssemblyLoadContext") != null
+                        || Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader") != null;
+        var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
+        // lib/ holds shared assemblies (netstandard2.0 plus net472 assemblies whose APIs run on both runtimes);
+        // mono472/ holds Unity Mono (4.7.2 API + netstandard.dll facade); coreclr10/ holds .NET 10 CoreCLR deps.
+        var platformFile = isCoreClr
+            ? Path.Combine(libDir, "coreclr10", "ModTek.Preloader.Platform.CoreCLR10.dll")
+            : Path.Combine(libDir, "mono472", "ModTek.Preloader.Platform.Mono472.dll");
+
+        // on CoreCLR Assembly.LoadFrom loads into AssemblyLoadContext.Default
+        var platformAssembly = Assembly.LoadFrom(platformFile);
+        var platformEntry = platformAssembly.GetType("ModTek.Preloader.PlatformEntry", throwOnError: true);
+        var run = platformEntry.GetMethod("Run", BindingFlags.Public | BindingFlags.Static);
+        try
+        {
+            run.Invoke(null, null);
+        }
+        catch (TargetInvocationException e) when (e.InnerException != null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerException).Throw();
+        }
+    }
+
+    private static void AppendPreloaderLog(string message)
+    {
+        var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
+        var logFile = Path.GetFullPath(Path.Combine(libDir, "..", "..", ".modtek", "ModTekPreloader.log"));
+        Directory.CreateDirectory(Path.GetDirectoryName(logFile));
+        File.AppendAllText(logFile, message + Environment.NewLine);
     }
 }

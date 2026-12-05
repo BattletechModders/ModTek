@@ -12,6 +12,12 @@ namespace ModTek.Injectors;
 class AssemblyCache : IAssemblyResolver
 {
     private readonly Dictionary<string, AssemblyBag> _assemblies = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AssemblyCandidate> _assemblyCandidates;
+
+    internal AssemblyCache(string platformLibDirectory)
+    {
+        _assemblyCandidates = GatherAssemblyCandidates(platformLibDirectory);
+    }
 
     public AssemblyDefinition Resolve(AssemblyNameReference name)
     {
@@ -27,7 +33,7 @@ class AssemblyCache : IAssemblyResolver
         var assemblyName = reference.Name;
         if (!_assemblies.TryGetValue(assemblyName, out var assemblyBag))
         {
-            if (!s_assemblyCandidates.TryGetValue(assemblyName, out var assemblyCandidate))
+            if (!_assemblyCandidates.TryGetValue(assemblyName, out var assemblyCandidate))
             {
                 throw new AssemblyResolutionException(reference);
             }
@@ -48,41 +54,29 @@ class AssemblyCache : IAssemblyResolver
         return assemblyBag.Definition;
     }
 
-    private static readonly Dictionary<string, AssemblyCandidate> s_assemblyCandidates = GatherAssemblyCandidates();
-    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates()
+    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(string platformLibDirectory)
     {
         var candidates = new Dictionary<string, AssemblyCandidate>(StringComparer.Ordinal);
         // this represents the loaded assemblies from the Managed directory when the injectors run
         string[] alreadyLoadedAssemblies =
         [
-            "mscorlib", "System", "System.Core", "Mono.Security"
+            "mscorlib", "System", "System.Core", "Mono.Security", "System.Private.CoreLib", "netstandard"
         ];
-        string[] searchDirectories =
-        [
-            Paths.AssembliesOverrideDirectory,
-            Paths.ModTekLibDirectory, // this is not allowed to be patched!
-            Paths.ManagedDirectory,
-        ];
-        foreach (var searchDirectory in searchDirectories)
+        foreach (var searchDirectory in AssemblySearchPolicy.GetSearchDirectories(platformLibDirectory))
         {
             if (!Directory.Exists(searchDirectory))
             {
                 continue;
             }
+            var isReadOnlyDirectory = AssemblySearchPolicy.IsReadOnlyDirectory(searchDirectory, platformLibDirectory);
             foreach (var file in Directory.GetFiles(searchDirectory, "*.dll"))
             {
-                var name = Path.GetFileNameWithoutExtension(file);
-                // fix wrong dll name
-                if (name == "Dapper.Unity")
-                {
-                    name = "Dapper";
-                }
+                var name = AssemblySearchPolicy.NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
                 if (candidates.ContainsKey(name))
                 {
                     continue;
                 }
-                var isReadOnly = alreadyLoadedAssemblies.Contains(name)
-                                 || ReferenceEquals(Paths.ModTekLibDirectory, searchDirectory);
+                var isReadOnly = isReadOnlyDirectory || alreadyLoadedAssemblies.Contains(name);
                 candidates[name] = new AssemblyCandidate(file, isReadOnly);
             }
         }

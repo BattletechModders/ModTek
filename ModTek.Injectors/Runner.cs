@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using ModTek.Common;
 using ModTek.Common.Globals;
 using ModTek.Common.Logging;
 using ModTek.Common.Utils;
@@ -11,9 +12,14 @@ namespace ModTek.Injectors;
 
 internal class Runner : IDisposable
 {
-    internal static void Run()
+    internal static void Run(IInjectorAssemblyLoader assemblyLoader, string platformLibDirectory)
     {
-        using var injectorsRunner = new Runner();
+        if (assemblyLoader == null)
+        {
+            throw new ArgumentNullException(nameof(assemblyLoader));
+        }
+
+        using var injectorsRunner = new Runner(assemblyLoader, platformLibDirectory);
         if (injectorsRunner.IsUpToDate)
         {
             return;
@@ -34,10 +40,12 @@ internal class Runner : IDisposable
 
     private readonly AssemblyCache _assemblyCache;
     private readonly InjectionCacheManifest _injectionCacheManifest;
-    private Runner()
+    private readonly IInjectorAssemblyLoader _assemblyLoader;
+    private Runner(IInjectorAssemblyLoader assemblyLoader, string platformLibDirectory)
     {
-        _assemblyCache = new AssemblyCache();
+        _assemblyCache = new AssemblyCache(platformLibDirectory);
         _injectionCacheManifest = new InjectionCacheManifest();
+        _assemblyLoader = assemblyLoader;
     }
 
     private bool IsUpToDate => _injectionCacheManifest.IsUpToDate;
@@ -63,7 +71,7 @@ internal class Runner : IDisposable
         Assembly injector;
         try
         {
-            injector = Assembly.LoadFile(injectorPath);
+            injector = _assemblyLoader.LoadInjectorAssembly(injectorPath);
         }
         catch (Exception ex)
         {

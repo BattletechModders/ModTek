@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\CommonCoreCLR10.props" />
+
+  <PropertyGroup>
+    <RootNamespace>ModTek.Preloader</RootNamespace>
+  </PropertyGroup>
+
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <LibFiles Include="$(OutDir)*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekCoreClrLibDir)" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="HarmonyX" />
+    <PackageReference Include="MonoMod.RuntimeDetour" /> <!-- patch RuntimeDetour to a newer version than HarmonyX provides -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
+    <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
+    <ProjectReference Include="..\ModTek.Preloader\ModTek.Preloader.csproj" Private="false" ExcludeAssets="all" />
+    <!-- building the CoreCLR platform should also (re)build the Harmony shims that get copied next to it -->
+    <ProjectReference Include="..\HarmonyXInterop\Harmony109Interop\Harmony109Interop.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\HarmonyXInterop\Harmony12Interop\Harmony12Interop.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+</Project>
