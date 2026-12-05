@@ -13,7 +13,7 @@ Microsoft still supports the mentioned .NET version with its latest development 
 
 ### Rider or Visual Studio with Resharper
 
-Use the latest and greatest Visual Studio you can find. As of this writing it is Visual Studio 2022.
+Use a current Visual Studio or Rider version that supports the SDK and C# version used by your project.
 - Visual Studio 2022 community is for free. Do not even think about using Visual Studio Code, its not worth it.
 - Newer Visual Studios and newer C# versions can be used, as long as they can target the old .NET Framework 4.7.2 used by the game.
 - If you have the money, use Resharper from JetBrains.
@@ -60,7 +60,7 @@ Many older mods still use the old style csproj files. Don't copy those, use SDK 
 
 ### C# Latest:
 
-While .NET Framework 4.7.2 came with C# 7.3, you can use the latest C# (as of this writing 11) with albeit less features. Here are the highlights:
+You can use a newer C# compiler while targeting .NET Framework 4.7.2, although some features require types or runtime support unavailable in the game. ModTek's current language version is set in `CommonBase.props`; your SDK must support the version you select. Here are some useful features:
 - Nullable reference types: When enabled, all reference types (e.g. string) are assumed to be wanted to be not-null.
   Assigning null or not initializing a field variable will lead to compiler warnings. Modern languages (Kotlin/Swift) have this already, C# has it too.
   Only caveat is that while we can use this, they are some language improvements regarding this feature that are not available in our old .NET Framework version.
@@ -72,6 +72,12 @@ While .NET Framework 4.7.2 came with C# 7.3, you can use the latest C# (as of th
 - Raw string literals: Basically multiline strings that support quotes in the content without having to escape them.
 
 For more see the left navigation on [Microsoft C# Features](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/proposals/csharp-11.0/raw-string-literal).
+
+### PolySharp
+
+As mentined, not all new C# features are supported in older .NET Framework, but
+[PolySharp](https://github.com/Sergio0694/PolySharp) helps support more of the new features.
+Performance benefits usually don't applay but it helps with adding modern libraries to the code base anyway.
 
 ## Reverse Engineering
 
@@ -147,19 +153,16 @@ Assembly patching via ModTekPreloader
 
 ### Patching with HarmonyX
 
-> **Warning**
-> HarmonyX integration into ModTek bleeding edge, not every mod compilation will support this in the near future
-
-HarmonyX is the latest harmony version available and can by used by adding a package reference as follows:
+HarmonyX can be used by adding a package reference as follows:
 ```xml
 <ItemGroup>
-  <PackageReference Include="HarmonyX" Version="2.10.1">
+  <PackageReference Include="HarmonyX" Version="2.16.1">
     <PrivateAssets>All</PrivateAssets>
     <ExcludeAssets>runtime</ExcludeAssets>
   </PackageReference>
 </ItemGroup>
 ```
-The version should be updated by you as ModTek updates it, though HarmonyX tries to keep good backwards compatibility with older HarmonyY versions.
+Check [Directory.Packages.props](../Directory.Packages.props) for the version used by ModTek and update your reference as appropriate for the ModTek versions you support.
 
 ### Use Publicizer not Traverse
 
@@ -170,8 +173,7 @@ The version should be updated by you as ModTek updates it, though HarmonyX tries
 
 > **Note**
 > BepInEx.AssemblyPublicizer.MSBuild is not recommended anymore as Krafs.Publicizer
-> covers provides more options and has a documented list of issues that come
-> from publicizing.
+> covers more options and has a documented list of issues that come from publicizing.
 
 What does a publicizer do and why do we need it?
 - It makes all classes, methods, properties and fields of assemblies public (with some exceptions).
@@ -184,7 +186,7 @@ Add to your csproj:
   <PublicizerRuntimeStrategies>Unsafe</PublicizerRuntimeStrategies>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="Krafs.Publicizer" Version="2.2.1" />
+  <PackageReference Include="Krafs.Publicizer" Version="2.3.2" />
   <Publicize Include="Assembly-CSharp" />
 </ItemGroup>
 ```
