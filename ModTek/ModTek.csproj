@@ -62,9 +62,12 @@
     <Reference Include="Mono.Data.Sqlite">
       <Private>False</Private>
     </Reference>
-    <Reference Include="Newtonsoft.Json">
-      <Private>False</Private>
-    </Reference>
+    <!-- Built against the game's Newtonsoft.Json 13 (UCU), not retail's 10.0.3: ModTek's JSON merges call JsonPath
+         internals whose signatures changed in 13. The game provides the assembly at runtime. -->
+    <PackageReference Include="Newtonsoft.Json">
+      <PrivateAssets>All</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
     
     <Reference Include="Unity.TextMeshPro">
       <Private>False</Private>
