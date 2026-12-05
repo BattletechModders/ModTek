@@ -12,7 +12,7 @@ public static class PlatformEntry
     {
         var mono472Dir = Path.GetDirectoryName(typeof(PlatformEntry).Assembly.Location);
         var libDir = Path.GetFullPath(Path.Combine(mono472Dir, ".."));
-        Mono472AssemblyResolver.Install(mono472Dir, libDir);
+        new Mono472AssemblyResolver(mono472Dir, libDir).Install();
         RunCore(mono472Dir, libDir);
     }
 

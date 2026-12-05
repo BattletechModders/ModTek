@@ -16,9 +16,22 @@ internal static class AssemblyUtils
         return method.DeclaringType?.FullName + "." + method.Name;
     }
 
-    // Registered by CoreClrPlatform so diagnostics can read the real loaded path (e.g. AssembliesShimmed)
-    // without relying on obsolete Assembly.CodeBase while Assembly.Location stays faked for mods.
-    internal static Func<Assembly, string> ActualLocationProvider;
+    // Returns the real loaded path (CodeBase on Mono/standalone callers, unpatched Location on CoreCLR).
+    // CoreClrPlatform overrides this with ShimInjectorPatches.GetUnpatchedLocation, which temporarily sets a
+    // [ThreadStatic] bypass flag while reading Assembly.Location so mods still see the faked original path.
+    internal static Func<Assembly, string> ActualLocationProvider { get; set; } = DefaultActualLocationProvider;
+
+    private static string DefaultActualLocationProvider(Assembly assembly)
+    {
+        try
+        {
+            return assembly.CodeBase;
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
 
     internal static string GetLocationOrName(Assembly assembly)
     {
@@ -31,21 +44,8 @@ internal static class AssemblyUtils
             string actualPath = null;
             if (!assembly.IsDynamic)
             {
-                if (ActualLocationProvider != null)
-                {
-                    var raw = ActualLocationProvider(assembly);
-                    actualPath = string.IsNullOrWhiteSpace(raw) ? null : FileUtils.GetRelativePath(raw);
-                }
-                else
-                {
-                    try
-                    {
-                        actualPath = string.IsNullOrWhiteSpace(assembly.CodeBase) ? null : FileUtils.GetRelativePath(assembly.CodeBase);
-                    }
-                    catch (NotSupportedException)
-                    {
-                    }
-                }
+                var raw = ActualLocationProvider(assembly);
+                actualPath = string.IsNullOrWhiteSpace(raw) ? null : FileUtils.GetRelativePath(raw);
             }
             var location = string.IsNullOrWhiteSpace(assembly.Location) ? null : FileUtils.GetRelativePath(assembly.Location);
 

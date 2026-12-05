@@ -11,12 +11,14 @@ namespace ModTek.Preloader;
 
 internal class CoreClrPlatform : IPreloaderPlatform
 {
+    private readonly CoreClrAssemblyResolver _assemblyResolver;
     private readonly string _coreClrLibDirectory;
     private readonly string _libDirectory;
     private DynamicShimInjector _shimInjector;
 
-    internal CoreClrPlatform(string coreClrLibDirectory, string libDirectory)
+    internal CoreClrPlatform(CoreClrAssemblyResolver assemblyResolver, string coreClrLibDirectory, string libDirectory)
     {
+        _assemblyResolver = assemblyResolver;
         _coreClrLibDirectory = coreClrLibDirectory;
         _libDirectory = libDirectory;
         AssemblyUtils.ActualLocationProvider = ShimInjectorPatches.GetUnpatchedLocation;
@@ -56,7 +58,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
             _shimInjector.InjectShimIfNecessary(ref file);
         }
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(file);
-        CoreClrAssemblyResolver.Register(assembly);
+        _assemblyResolver.Register(assembly);
         return assembly;
     }
 

@@ -9,8 +9,6 @@ namespace ModTek.Preloader;
 internal class InjectorsAppDomain : MarshalByRefObject
 {
     private const string ModTekInjectorsDomainName = "ModTekInjectorsDomain";
-    private const string Mono472DirectoryDataKey = "ModTek.Mono472Directory";
-    private const string LibDirectoryDataKey = "ModTek.LibDirectory";
 
     internal static void Run(string mono472Directory, string libDirectory)
     {
@@ -31,43 +29,21 @@ internal class InjectorsAppDomain : MarshalByRefObject
         }
 
         var domain = AppDomain.CreateDomain(ModTekInjectorsDomainName, null, setup);
-        domain.SetData(Mono472DirectoryDataKey, mono472Directory);
-        domain.SetData(LibDirectoryDataKey, libDirectory);
         try
         {
-            if (IsMono)
-            {
-                var @this = (InjectorsAppDomain)domain.CreateInstance(
-                        typeof(InjectorsAppDomain).Assembly.FullName,
-                        // ReSharper disable once AssignNullToNotNullAttribute
-                        typeof(InjectorsAppDomain).FullName
-                    )
-                    .Unwrap();
+            var @this = (InjectorsAppDomain)domain.CreateInstance(
+                    typeof(InjectorsAppDomain).Assembly.FullName,
+                    // ReSharper disable once AssignNullToNotNullAttribute
+                    typeof(InjectorsAppDomain).FullName
+                )
+                .Unwrap();
 
-                @this.RunInjectors();
-            }
-            else
-            {
-                // Microsoft's CLR cannot cast the transparent proxy when the preloader assembly was
-                // loaded with Assembly.LoadFrom, so run the injectors through a cross-domain callback
-                domain.DoCallBack(RunInjectorsCallback);
-            }
+            @this.RunInjectors(mono472Directory, libDirectory);
         }
         finally
         {
             AppDomain.Unload(domain);
         }
-    }
-
-    private static readonly bool IsMono = Type.GetType("Mono.Runtime") != null;
-
-    private static void RunInjectorsCallback()
-    {
-        var domain = AppDomain.CurrentDomain;
-        var mono472Directory = (string)domain.GetData(Mono472DirectoryDataKey);
-        var libDirectory = (string)domain.GetData(LibDirectoryDataKey);
-        Mono472AssemblyResolver.Install(mono472Directory, libDirectory);
-        Runner.Run(new Mono472InjectorAssemblyLoader(), mono472Directory);
     }
 
     private sealed class Mono472InjectorAssemblyLoader : IInjectorAssemblyLoader
@@ -100,8 +76,9 @@ internal class InjectorsAppDomain : MarshalByRefObject
         return true;
     }
 
-    private void RunInjectors()
+    private void RunInjectors(string mono472Directory, string libDirectory)
     {
-        RunInjectorsCallback();
+        new Mono472AssemblyResolver(mono472Directory, libDirectory).Install();
+        Runner.Run(new Mono472InjectorAssemblyLoader(), mono472Directory);
     }
 }
