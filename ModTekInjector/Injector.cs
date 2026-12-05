@@ -13,6 +13,16 @@ internal static class Injector
     private const string GAME_HOOK_TYPE = "BattleTech.Main";
     private const string GAME_HOOK_METHOD = "Start";
 
+    // Mono-era mods set these static readonly fields with FieldInfo.SetValue. Mono allows that; CoreCLR throws
+    // FieldAccessException on every such write (SetValue runs the type initializer first), and CustomAmmoCategories'
+    // write is uncaught in its Init. Clearing initonly lets the writes succeed on both runtimes and stops the JIT from
+    // folding the old value into code compiled before a mod changes it.
+    private static readonly (string Type, string Field)[] WRITABLE_STATIC_FIELDS =
+    [
+        ("BattleTech.Rendering.FootstepManager", "maxDecals"), // CustomAmmoCategories (1023), ScorchedEarth (mod.json MaxDecals)
+        ("WwiseDefinitions", "PERSISTENT_BANK_IDS"), // CustomVoices, CommanderPortraitLoader
+    ];
+
     public static void Inject(IAssemblyResolver resolver)
     {
         Console.WriteLine($"Injecting call to {MODTEK_INIT_TYPE}.{MODTEK_INIT_METHOD} from {GAME_HOOK_TYPE}.{GAME_HOOK_METHOD}");
@@ -20,6 +30,26 @@ internal static class Injector
         var game = resolver.Resolve(new AssemblyNameReference("Assembly-CSharp", null), new ReaderParameters { ReadWrite = true });
         var modtek = resolver.Resolve(new AssemblyNameReference("ModTek", null));
         InjectCall(game, modtek);
+        ClearInitOnly(game);
+    }
+
+    private static void ClearInitOnly(AssemblyDefinition game)
+    {
+        foreach (var (typeName, fieldName) in WRITABLE_STATIC_FIELDS)
+        {
+            var field = game.MainModule.GetType(typeName)?.Fields.SingleOrDefault(f => f.IsStatic && f.Name == fieldName);
+            if (field == null)
+            {
+                Console.WriteLine($"Static field {typeName}.{fieldName} not found; left as it is");
+                continue;
+            }
+            if (!field.IsInitOnly)
+            {
+                continue;
+            }
+            Console.WriteLine($"Making static readonly field {typeName}.{fieldName} writable");
+            field.IsInitOnly = false;
+        }
     }
 
     private static void InjectCall(AssemblyDefinition game, AssemblyDefinition modtek)
