@@ -21,8 +21,9 @@ internal class ShimCacheManifest
     {
         _platform = platform;
         _injector = injector;
-        // the version token invalidates caches written before the shim step also added IgnoresAccessChecksTo
-        manifestHeader = "shim-v2 " + InjectionCacheManifest.GetActualManifestContent();
+        // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo and CoreCLR
+        // metadata rewrites (32BITREQUIRED / <Module>-nested types)
+        manifestHeader = "shim-v3 " + InjectionCacheManifest.GetActualManifestContent();
         Load();
     }
 
