@@ -1,4 +1,6 @@
-﻿on:
+﻿# Reusable workflow imported directly by ModTek and downstream mods (BattletechModders/MechEngineer,
+# CustomComponents, CustomFilters). Preserve existing inputs/defaults and statically verify changes against them.
+on:
   workflow_call:
     inputs:
       checkout-directory:
@@ -36,6 +38,11 @@
         required: false
         default: true
         type: boolean
+      managed-refs-source:
+        description: 'How to populate BattleTech_Data/Managed: archive (MANAGED_ARCHIVE_URL/PW, default for downstream mods) or btucu-package (private UCU NuGet bundle).'
+        required: false
+        default: 'archive'
+        type: string
 permissions:
   contents: write
   packages: read
@@ -57,7 +64,18 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11
+      - name: Prepare BATTLETECH/BattleTech_Data/Managed
+        if: inputs.managed-refs-source == 'archive'
+        env:
+          MANAGED_ARCHIVE_URL: ${{ secrets.MANAGED_ARCHIVE_URL }}
+          MANAGED_ARCHIVE_PW: ${{ secrets.MANAGED_ARCHIVE_PW }}
+        run: |
+          curl -L -o Managed.7z "$MANAGED_ARCHIVE_URL"
+          mkdir -p "$MANAGED_DIR"
+          7z e -p"$MANAGED_ARCHIVE_PW" -o"$MANAGED_DIR" Managed.7z
+          rm Managed.7z
       - name: Prepare pinned managed references from GitHub Packages
+        if: inputs.managed-refs-source == 'btucu-package'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

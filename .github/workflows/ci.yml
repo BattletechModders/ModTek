@@ -9,22 +9,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: retail
-            zipname: ModTek.zip
-          - target: ucu6
-            zipname: ModTek-UCU.zip
-          - target: ucu7
-            zipname: ModTek-UCU7.zip
+        include: ${{ github.repository_owner == 'BATTLETECH-Unofficial-Community-Update' && fromJson('[{"target":"retail","zipname":"ModTek.zip"},{"target":"ucu6","zipname":"ModTek-UCU.zip"},{"target":"ucu7","zipname":"ModTek-UCU7.zip"}]') || fromJson('[{"target":"retail","zipname":"ModTek.zip"}]') }}
     uses: ./.github/workflows/mod-builder.yml
     permissions:
       contents: write
       packages: read
+    secrets: inherit
     with:
       checkout-directory: 'ModTek'
       modtek-download-url: '' # don't download ModTek when ModTek is being built!
       artifact-name: modtek-${{ matrix.target }}
       publish-release: false
+      managed-refs-source: ${{ github.repository_owner == 'BATTLETECH-Unofficial-Community-Update' && 'btucu-package' || 'archive' }}
       build-script: |
         mkdir -p "$DIST_DIR"
         case "${{ matrix.target }}" in
