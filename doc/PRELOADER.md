@@ -44,7 +44,21 @@
 
 `Mods/ModTek/lib/` is split into shared libraries plus one subdirectory per target runtime:
 
-- `Mods/ModTek/lib/`: shared assemblies loaded on both runtimes. This includes assemblies targeting `netstandard2.0` and `net472` that are compatible with the CoreCLR runtime.
-- `Mods/ModTek/lib/mono472/`: assemblies that only run on Unity Mono (`.NET Framework 4.7.2` API) or are not needed on CoreCLR (with Unity 2018.4's `netstandard.dll` facade under `mono472/fallback/` as a post-`Managed` fallback).
+- `Mods/ModTek/lib/`: shared assemblies loaded on both runtimes (`netstandard2.0` preloader/injector assemblies and `net472` assemblies compatible with CoreCLR).
+- `Mods/ModTek/lib/mono472/`: assemblies that only run on Unity Mono (`.NET Framework 4.7.2` API) or are not needed on CoreCLR. BattleHinge prepends this via `dll_search_path_override` so ModTek's copies override `Managed/`.
+- `Mods/ModTek/lib/mono472/fallback/`: fallback assemblies appended **after** `Managed/` via `dll_search_path_fallback`. Holds Unity 2018.4's `netstandard.dll` (2.0) facade so retail falls through to it while Unity 6+ Mono uses its own `Managed/netstandard.dll` (2.1) without being shadowed.
 - `Mods/ModTek/lib/coreclr10/`: assemblies that only run on `.NET 10` CoreCLR (Unity 7).
+
+### Build Output Copy Layout
+
+| Project | Copied Build Outputs | Target Directory |
+|---|---|---|
+| `ModTek.Preloader` | BattleHinge native binaries (`winhttp.dll`, `libbattlehinge.*`), `run.sh`, `doorstop_config.ini` | Game root (`$(BattleTechGameDir)/`) |
+| `ModTek.Preloader` | `ModTek.Preloader.dll` + dependencies (e.g. `Mono.Cecil*`) | `Mods/ModTek/lib/` |
+| `ModTek.Common`, `ModTek.Injectors`, `ModTek.InjectorsTask`, `ModTek` | Project DLLs (and `Newtonsoft.Json` where referenced) | `Mods/ModTek/lib/` (`ModTek` also copies `modtekassetbundle`, `INSTALL.md`, `LICENSE` to `Mods/ModTek/`) |
+| `HarmonyXInterop` (`HarmonyXInterop`, `Harmony109Interop`, `Harmony12Interop`) | Shim DLLs (`HarmonyXInterop.dll`, `0Harmony109.dll`, `0Harmony12.dll`) | `Mods/ModTek/lib/` |
+| `ModTek.Preloader.Platform.Mono472` | Adapter DLL + Mono `HarmonyX` / `MonoMod.*` / `Mono.Cecil*` dependencies | `Mods/ModTek/lib/mono472/` |
+| `ModTek.Preloader.Platform.Mono472` (`NetStandardFetch`) | Unity Mono `netstandard.dll` (2.0) facade | `Mods/ModTek/lib/mono472/fallback/` |
+| `ModTek.Preloader.Platform.CoreCLR10` | Adapter DLL + CoreCLR `HarmonyX` / `MonoMod.*` / `Mono.Cecil*` dependencies | `Mods/ModTek/lib/coreclr10/` |
+| `ModTekInjector`, `ModTekSimpleInjector` | Injector DLLs (and `ModTekSimpleInjector.Example.xml`) | `Mods/ModTek/Injectors/` |
 

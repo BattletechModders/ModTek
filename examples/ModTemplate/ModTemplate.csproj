@@ -12,26 +12,42 @@
     <TargetFramework>net472</TargetFramework>
     <!-- Set to a modern version, some newer language feature are not available in combination with .NET Framework -->
     <LangVersion>15</LangVersion>
-    <!-- Use the framework reference pack and the game's managed assemblies. -->
-    <AssemblySearchPaths>
-      {HintPathFromItem};
-      {TargetFrameworkDirectory};
-      $(BattleTechGameDir)\BattleTech_Data\Managed
-    </AssemblySearchPaths>
+    <UseManagedBcl Condition="Exists('$(BattleTechGameDir)\BattleTech_Data\Managed\mscorlib.dll')">true</UseManagedBcl>
     <!-- embed symbols into the dll -->
     <DebugType>embedded</DebugType>
     <!-- ignore some warning -->
     <NoWarn>CS0436</NoWarn> <!-- CS0436: same namespace+classname warning, e.g. happens due to GitVersion generated classes not having distinct namespaces -->
   </PropertyGroup>
 
+  <!-- Prefer Managed\'s Mono BCL on local installs so IDEs decompile Mono internals. -->
+  <PropertyGroup Condition="'$(UseManagedBcl)' == 'true'">
+    <AssemblySearchPaths>
+      {HintPathFromItem};
+      $(BattleTechGameDir)\BattleTech_Data\Managed
+    </AssemblySearchPaths>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+  </PropertyGroup>
+
+  <!-- Fall back to net472 reference assemblies when Managed\ omits the BCL (e.g. stripped CI ref packs). -->
+  <PropertyGroup Condition="'$(UseManagedBcl)' != 'true'">
+    <AssemblySearchPaths>
+      {HintPathFromItem};
+      {TargetFrameworkDirectory};
+      $(BattleTechGameDir)\BattleTech_Data\Managed
+    </AssemblySearchPaths>
+  </PropertyGroup>
+
   <!-- helpful direct access to resources in BT, might trigger IDE indexing and can introduce lag/stutter -->
   <!--
   <ItemGroup>
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
     <None Include="$(BattleTechGameDir)\Mods\.modtek\*.txt;$(BattleTechGameDir)\Mods\.modtek\*.log"  LinkBase=".modtek" />
     <None Include="$(BattleTechGameDir)\BattleTech_Data\StreamingAssets\data\**\*.json;$(BattleTechGameDir)\BattleTech_Data\StreamingAssets\data\**\*.csv" LinkBase="BattleTech_Data"/>
   </ItemGroup>
   -->
+
+  <ItemGroup Condition="'$(UseManagedBcl)' != 'true'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+  </ItemGroup>
 
   <!-- Copy the mod dll to the BT game dir if the mod directory exists there -->
   <Target Condition="Exists('$(BattleTechGameDir)\Mods\$(ProjectName)\')" Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
@@ -69,6 +85,9 @@
     </PackageReference>
 
     <!-- Important system libraries that are basically always used -->
+    <Reference Include="mscorlib" Condition="'$(UseManagedBcl)' == 'true'">
+      <Private>False</Private>
+    </Reference>
     <Reference Include="System">
       <Private>False</Private>
     </Reference>
