@@ -2,7 +2,7 @@
 
 ModTek itself is based on the best practices found in the [Development Guide](DEVELOPMENT_GUIDE.md).
 
-The ModTekPreloader is a special piece of software, as its build downloads and integrates UnityDoorstop into the release build.
+The ModTekPreloader is a special piece of software, as its build downloads and integrates [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) into the release build.
 It also cannot use any functionality found in BattleTech itself, as it bootstraps the game before it is loaded.
 
 Just use standard GitHub practices in creating a fork and creating a pull request to get your additions into ModTek.

@@ -14,19 +14,14 @@ internal class InjectorsAppDomain : MarshalByRefObject
     {
         // this AppDomain allows us to unload all dlls used by the Injectors
         // also it enforces isolation to allow running injectors during project build time
-        var setup = new AppDomainSetup();
-        if (TryGetPrivateBinPath(AppDomain.CurrentDomain.BaseDirectory, mono472Directory, out var mono472Relative)
-            && TryGetPrivateBinPath(AppDomain.CurrentDomain.BaseDirectory, libDirectory, out var libRelative))
+        var setup = new AppDomainSetup
         {
-            // for some reason InjectorRunner can't find itself within the newly created AppDomain otherwise
-            setup.PrivateBinPath = mono472Relative + ";" + libRelative;
-        }
-        else
-        {
-            // the lib directory is not below the process base directory (e.g. a test host), so probe it directly
-            setup.ApplicationBase = libDirectory;
-            setup.PrivateBinPath = Path.GetFileName(mono472Directory);
-        }
+            ApplicationBase = libDirectory,
+            PrivateBinPath = Path.GetFileName(mono472Directory),
+            // Embedded Unity Mono leaves SetupInformation.ConfigurationFile null, which breaks XmlSerializer in ModTekSimpleInjector
+            ConfigurationFile = AppDomain.CurrentDomain.SetupInformation.ConfigurationFile
+                ?? Path.Combine(libDirectory, "ModTek.Injectors.config")
+        };
 
         var domain = AppDomain.CreateDomain(ModTekInjectorsDomainName, null, setup);
         try
@@ -54,28 +49,6 @@ internal class InjectorsAppDomain : MarshalByRefObject
         {
             return Assembly.LoadFile(path);
         }
-    }
-
-    // PrivateBinPath is documented as relative to the application base, Mono tolerated the old absolute value
-    private static bool TryGetPrivateBinPath(string baseDirectory, string directory, out string relative)
-    {
-        var baseUri = new Uri(baseDirectory.EndsWith(Path.DirectorySeparatorChar.ToString()) ? baseDirectory : baseDirectory + Path.DirectorySeparatorChar);
-        var directoryUri = new Uri(directory.EndsWith(Path.DirectorySeparatorChar.ToString()) ? directory : directory + Path.DirectorySeparatorChar);
-        if (!string.Equals(baseUri.Scheme, directoryUri.Scheme, StringComparison.OrdinalIgnoreCase))
-        {
-            relative = null;
-            return false;
-        }
-
-        relative = Uri.UnescapeDataString(baseUri.MakeRelativeUri(directoryUri).ToString());
-        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
-        {
-            relative = null;
-            return false;
-        }
-
-        relative = relative.Replace('/', Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar);
-        return true;
     }
 
     private void RunInjectors(string mono472Directory, string libDirectory)
