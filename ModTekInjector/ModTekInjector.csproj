@@ -18,6 +18,6 @@
 
   <ItemGroup>
     <!-- the injector requires the ModTek.dll to be built and accessible -->
-    <ProjectReference Include="..\ModTek\ModTek.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\ModTek\ModTek.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 </Project>
