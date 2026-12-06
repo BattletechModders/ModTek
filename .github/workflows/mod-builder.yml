@@ -26,14 +26,9 @@
         required: false
         default: 'latest'
         type: string
-    secrets:
-      MANAGED_ARCHIVE_PW:
-        required: true
-      MANAGED_ARCHIVE_URL:
-        required: true
-
 permissions:
   contents: write
+  packages: read
 
 jobs:
   mod-builder:
@@ -43,22 +38,48 @@ jobs:
       BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH
       MODS_DIR: ${{ github.workspace }}/BATTLETECH/Mods # only there to make it clear its Mods not mods
       MANAGED_DIR: ${{ github.workspace }}/BATTLETECH/BattleTech_Data/Managed
+      UCU6_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-UCU6
+      UCU7_REFERENCES_DIR: ${{ github.workspace }}/UCU7-Managed
       DIST_DIR: ${{ github.workspace }}/dist
     steps:
       - name: Setup dotnet
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 11
-      - name: Prepare BATTLETECH/BattleTech_Data/Managed
+      - name: Prepare pinned managed references from GitHub Packages
         env:
-          # TODO migrate these to a org-private git repo or org-private nuget package repo
-          MANAGED_ARCHIVE_URL: ${{ secrets.MANAGED_ARCHIVE_URL }}
-          MANAGED_ARCHIVE_PW: ${{ secrets.MANAGED_ARCHIVE_PW }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          curl -L -o Managed.7z "$MANAGED_ARCHIVE_URL"
-          mkdir -p "$MANAGED_DIR"
-          7z e -p"$MANAGED_ARCHIVE_PW" -o"$MANAGED_DIR" Managed.7z
-          rm Managed.7z
+          cat > "$RUNNER_TEMP/NuGet.Config" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration><packageSources><clear />
+            <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            <add key="btucu" value="https://nuget.pkg.github.com/BATTLETECH-Unofficial-Community-Update/index.json" />
+          </packageSources></configuration>
+          EOF
+          export NuGetPackageSourceCredentials_btucu="Username=${GITHUB_ACTOR};Password=${GITHUB_TOKEN}"
+          for profile in retail ucu6 ucu7; do
+            framework=net472
+            if [ "$profile" = ucu7 ]; then framework=net10.0; fi
+            mkdir -p "$RUNNER_TEMP/managedrefs/$profile"
+            cat > "$RUNNER_TEMP/managedrefs/$profile/ManagedRefs.csproj" <<EOF
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+          <TargetFramework>$framework</TargetFramework></PropertyGroup><ItemGroup>
+          <PackageReference Include="battletech-$profile-managedrefs" Version="1.0.0" />
+          </ItemGroup></Project>
+          EOF
+            dotnet restore "$RUNNER_TEMP/managedrefs/$profile/ManagedRefs.csproj" \
+              --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
+            case "$profile" in
+              retail) dest="$MANAGED_DIR" ;;
+              ucu6) dest="$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed" ;;
+              ucu7) dest="$UCU7_REFERENCES_DIR" ;;
+            esac
+            mkdir -p "$dest"
+            cp "$HOME/.nuget/packages/battletech-$profile-managedrefs/1.0.0/ref/$framework/"*.dll "$dest/"
+            echo "Staged $profile managed references (1.0.0)"
+          done
+          rm -f "$RUNNER_TEMP/NuGet.Config"
       - name: Prepare BATTLETECH/Mods/ModTek
         if: inputs.modtek-download-url != ''
         continue-on-error: true # not all mods require ModTek, just more convenient to have it installed by default

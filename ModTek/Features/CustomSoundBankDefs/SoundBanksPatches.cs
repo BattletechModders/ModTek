@@ -59,8 +59,9 @@ internal static class AudioEventManager_LoadAudioSettings
     public static void Postfix()
     {
         Log.Main.Debug?.Log("AudioEventManager.LoadAudioSettings");
-        foreach (var (_, soundBank) in SoundBanksFeature.soundBanks)
+        foreach (KeyValuePair<string, SoundBankDef> entry in SoundBanksFeature.soundBanks)
         {
+            SoundBankDef soundBank = entry.Value;
             if (soundBank.loaded != true)
             {
                 continue;
@@ -83,8 +84,9 @@ internal static class AudioSettingsModule_SaveSettings
     public static void Postfix(AudioSettingsModule __instance)
     {
         Log.Main.Debug?.Log("AudioSettingsModule.SaveSettings");
-        foreach (var (_, soundBank) in SoundBanksFeature.soundBanks)
+        foreach (KeyValuePair<string, SoundBankDef> entry in SoundBanksFeature.soundBanks)
         {
+            SoundBankDef soundBank = entry.Value;
             if (soundBank.loaded)
             {
                 soundBank.SetVolume();

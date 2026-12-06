@@ -103,7 +103,11 @@ internal class Instruction
     }
 
     // Newtonsoft 13's JsonPath internals take settings where 10 took a bool errorWhenNoMatch.
+#if MODTEK_RETAIL
+    private const bool NoErrorWhenNoMatch = false;
+#else
     private static readonly JsonSelectSettings NoErrorWhenNoMatch = new() { ErrorWhenNoMatch = false };
+#endif
 
     private List<JToken> GetOrCreateJTokens(JToken root)
     {
