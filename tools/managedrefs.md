@@ -1,8 +1,11 @@
 # Private managed reference packages
 
-CI pins the existing private `battletech-ucu7-managedrefs` package at `1.0.1`.
+CI pins the existing private `battletech-ucu7-managedrefs` package at `1.0.2`.
 It contains three compile-only reference sets: Unity 7 under `ref/net10.0`,
 retail under `references/retail`, and UCU Unity 6 under `references/ucu6`.
+The `retail` and `ucu6` sets include the game's Mono BCL assemblies (`mscorlib`,
+`System`, `System.Core`, `System.Data`, `System.Xml`) alongside the game and Unity
+assemblies so builds compile with `DisableImplicitFrameworkReferences=true`.
 It records each input's SHA-256 in `ManagedFiles.sha256.tsv`. The initial
 sets came from the three local game installations on 2026-12-06. Separate
 `battletech-retail-managedrefs` and `battletech-ucu6-managedrefs` packages were

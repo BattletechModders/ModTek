@@ -117,6 +117,6 @@ ModTek 0.7.6 or higher can be enabled or disabled from within the in-game mods m
 
 ## What is BattleHinge and what are those files like winhttp.dll
 
-[BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) provides native bootstrapper libraries (`winhttp.dll`, `libbattlehinge.so`, `libbattlehinge.dylib`) that load ModTek across both Unity Mono and Unity 7 CoreCLR without modifying the game files.
+[BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) provides a set of files that load ModTek across Unity Mono and Unity 7 CoreCLR without modifying the game files.
 The old way was asking the user to run a `ModTekInjector.exe` manually, which modified the game so it loaded ModTek.
 In cases of updates, the old way required the user to "verify" the game files and re-install mods, but using BattleHinge this is not necessary anymore. Configuration still uses `doorstop_config.ini` for drop-in compatibility.

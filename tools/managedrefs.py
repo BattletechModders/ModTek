@@ -21,19 +21,21 @@ framework = "net10.0" if args.profile in ("ucu7", "bundle") else "net472"
 required = ("Assembly-CSharp.dll", "Assembly-CSharp-firstpass.dll", "Dapper.Unity.dll",
             "InControl.dll", "Mono.Data.Sqlite.dll", "Newtonsoft.Json.dll",
             "Unity.TextMeshPro.dll", "UnityEngine.dll", "UnityEngine.UI.dll")
-def gather(managed):
+mono_bcl = ("mscorlib.dll", "System.dll", "System.Core.dll", "System.Data.dll", "System.Xml.dll")
+def gather(managed, include_mono_bcl=False):
     if managed is None:
         parser.error("bundle requires --retail-managed and --ucu6-managed")
-    files = [managed / name for name in required]
+    names = required + (mono_bcl if include_mono_bcl else ())
+    files = [managed / name for name in names]
     files += sorted(managed.glob("UnityEngine.*Module.dll"))
-    if len(files) == len(required) or any(not file.is_file() for file in files):
+    if len(files) == len(names) or any(not file.is_file() for file in files):
         parser.error(f"{managed} is missing a required assembly or UnityEngine modules")
     return files
 
-groups = [(f"ref/{framework}", gather(args.managed))]
+groups = [(f"ref/{framework}", gather(args.managed, include_mono_bcl=args.profile in ("retail", "ucu6")))]
 if args.profile == "bundle":
-    groups += [("references/retail", gather(args.retail_managed)),
-               ("references/ucu6", gather(args.ucu6_managed))]
+    groups += [("references/retail", gather(args.retail_managed, include_mono_bcl=True)),
+               ("references/ucu6", gather(args.ucu6_managed, include_mono_bcl=True))]
 nuspec = f'''<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://schemas.microsoft.com/packaging/2012/06/nuspec.xsd"><metadata>
 <id>{package}</id><version>{args.version}</version>

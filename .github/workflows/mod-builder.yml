@@ -43,6 +43,11 @@ on:
         required: false
         default: 'archive'
         type: string
+    secrets:
+      MANAGED_ARCHIVE_PW:
+        required: false
+      MANAGED_ARCHIVE_URL:
+        required: false
 permissions:
   contents: write
   packages: read
@@ -91,18 +96,18 @@ jobs:
           cat > "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" <<'EOF'
           <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
           <TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>
-          <PackageReference Include="battletech-ucu7-managedrefs" Version="1.0.1" />
+          <PackageReference Include="battletech-ucu7-managedrefs" Version="1.0.2" />
           </ItemGroup></Project>
           EOF
           dotnet restore "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" \
             --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
-          refs="$HOME/.nuget/packages/battletech-ucu7-managedrefs/1.0.1"
+          refs="$HOME/.nuget/packages/battletech-ucu7-managedrefs/1.0.2"
           mkdir -p "$MANAGED_DIR" "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed" "$UCU7_REFERENCES_DIR" "$UCU7_BATTLETECH_DIR/BattleTech_Data/Managed"
           cp "$refs/references/retail/"*.dll "$MANAGED_DIR/"
           cp "$refs/references/ucu6/"*.dll "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed/"
           cp "$refs/ref/net10.0/"*.dll "$UCU7_REFERENCES_DIR/"
           cp "$refs/ref/net10.0/"*.dll "$UCU7_BATTLETECH_DIR/BattleTech_Data/Managed/"
-          echo "Staged retail, UCU6, and UCU7 managed references (1.0.1)"
+          echo "Staged retail, UCU6, and UCU7 managed references (1.0.2)"
           rm -f "$RUNNER_TEMP/NuGet.Config"
       - name: Prepare BATTLETECH/Mods/ModTek
         if: inputs.modtek-download-url != ''
