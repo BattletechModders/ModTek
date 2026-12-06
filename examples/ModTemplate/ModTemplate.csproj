@@ -12,12 +12,12 @@
     <TargetFramework>net472</TargetFramework>
     <!-- Set to a modern version, some newer language feature are not available in combination with .NET Framework -->
     <LangVersion>15</LangVersion>
-    <!-- We ask msbuild to only use reference DLLs found the BattleTech Managed directory -->
+    <!-- Use the framework reference pack and the game's managed assemblies. -->
     <AssemblySearchPaths>
       {HintPathFromItem};
+      {TargetFrameworkDirectory};
       $(BattleTechGameDir)\BattleTech_Data\Managed
     </AssemblySearchPaths>
-    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
     <!-- embed symbols into the dll -->
     <DebugType>embedded</DebugType>
     <!-- ignore some warning -->
@@ -27,6 +27,7 @@
   <!-- helpful direct access to resources in BT, might trigger IDE indexing and can introduce lag/stutter -->
   <!--
   <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
     <None Include="$(BattleTechGameDir)\Mods\.modtek\*.txt;$(BattleTechGameDir)\Mods\.modtek\*.log"  LinkBase=".modtek" />
     <None Include="$(BattleTechGameDir)\BattleTech_Data\StreamingAssets\data\**\*.json;$(BattleTechGameDir)\BattleTech_Data\StreamingAssets\data\**\*.csv" LinkBase="BattleTech_Data"/>
   </ItemGroup>

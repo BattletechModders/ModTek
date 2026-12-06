@@ -7,14 +7,19 @@ on:
 jobs:
   build:
     uses: ./.github/workflows/mod-builder.yml
+    permissions:
+      contents: write
+      packages: read
     with:
       checkout-directory: 'ModTek'
       modtek-download-url: '' # don't download ModTek when ModTek is being built!
       build-script: |
+        mkdir -p "$DIST_DIR"
         build_modtek() {
           btdir="$1"
           zipname="$2"
-          dotnet build --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir"
+          target="$3"
+          dotnet build --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target"
           cd "$btdir"
           rm -fr "BattleTech_Data/"
           find . -type f -printf "%m:%p\n"
@@ -24,15 +29,15 @@ jobs:
           chmod 644 Mods/ModTek/lib/*.dll Mods/ModTek/lib/mono472/*.dll Mods/ModTek/lib/mono472/facades/*.dll Mods/ModTek/lib/coreclr10/*.dll
           7z a -tzip -mx9 "$DIST_DIR/$zipname" -ir!.
           cd -
-          dotnet clean --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir"
+          dotnet clean --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target"
         }
         
-        build_modtek "$BATTLETECH_DIR" "ModTek.zip"
+        build_modtek "$BATTLETECH_DIR" "ModTek.zip" retail
+        build_modtek "$UCU6_BATTLETECH_DIR" "ModTek-UCU.zip" ucu6
       release-notes: |
         > **Note**
         > **ModTekInjector.exe was replaced by [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge)**.
         > Injectors must not be run manually, that is now done by the `ModTekPreloader` automatically during the games startup.
         
-        ModTek.zip contains the ModTek tools. Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
+        ModTek.zip targets retail; ModTek-UCU.zip is built with UCU Unity 6 references. Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
         See [Changes](https://github.com/BattletechModders/ModTek/blob/master/CHANGES.md) and [Readme](https://github.com/BattletechModders/ModTek/blob/master/README.md).
-    secrets: inherit

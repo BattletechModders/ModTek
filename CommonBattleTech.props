@@ -4,32 +4,24 @@
 
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
+    <DefineConstants Condition="'$(ModTekTarget)' == 'retail'">$(DefineConstants);MODTEK_RETAIL</DefineConstants>
+    <DefineConstants Condition="'$(ModTekTarget)' == 'ucu6'">$(DefineConstants);MODTEK_UCU6</DefineConstants>
     <AssemblySearchPaths>
       {HintPathFromItem};
+      {TargetFrameworkDirectory};
       $(BattleTechGameDir)\BattleTech_Data\Managed
     </AssemblySearchPaths>
     <NoWarn>CS0436,MSB3245</NoWarn>
     <!-- CS0436: The type 'IgnoresAccessChecksToAttribute' ... conflicts with the imported type -->
     <!-- MSB3245: Could not locate the assembly "System.IO.Compression.FileSystem" -->
-    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="GitVersion.MsBuild">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
-  </ItemGroup>
-
-  <!-- DisableImplicitFrameworkReferences -->
-  <ItemGroup>
-    <Reference Include="mscorlib">
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="System">
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="System.Core">
-      <Private>False</Private>
-    </Reference>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 </Project>
