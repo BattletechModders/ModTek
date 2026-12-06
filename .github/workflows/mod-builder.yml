@@ -58,27 +58,21 @@ jobs:
           </packageSources></configuration>
           EOF
           export NuGetPackageSourceCredentials_btucu="Username=${GITHUB_ACTOR};Password=${GITHUB_TOKEN}"
-          for profile in retail ucu6 ucu7; do
-            framework=net472
-            if [ "$profile" = ucu7 ]; then framework=net10.0; fi
-            mkdir -p "$RUNNER_TEMP/managedrefs/$profile"
-            cat > "$RUNNER_TEMP/managedrefs/$profile/ManagedRefs.csproj" <<EOF
+          mkdir -p "$RUNNER_TEMP/managedrefs"
+          cat > "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" <<'EOF'
           <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
-          <TargetFramework>$framework</TargetFramework></PropertyGroup><ItemGroup>
-          <PackageReference Include="battletech-$profile-managedrefs" Version="1.0.0" />
+          <TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>
+          <PackageReference Include="battletech-ucu7-managedrefs" Version="1.0.1" />
           </ItemGroup></Project>
           EOF
-            dotnet restore "$RUNNER_TEMP/managedrefs/$profile/ManagedRefs.csproj" \
-              --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
-            case "$profile" in
-              retail) dest="$MANAGED_DIR" ;;
-              ucu6) dest="$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed" ;;
-              ucu7) dest="$UCU7_REFERENCES_DIR" ;;
-            esac
-            mkdir -p "$dest"
-            cp "$HOME/.nuget/packages/battletech-$profile-managedrefs/1.0.0/ref/$framework/"*.dll "$dest/"
-            echo "Staged $profile managed references (1.0.0)"
-          done
+          dotnet restore "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" \
+            --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
+          refs="$HOME/.nuget/packages/battletech-ucu7-managedrefs/1.0.1"
+          mkdir -p "$MANAGED_DIR" "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed" "$UCU7_REFERENCES_DIR"
+          cp "$refs/references/retail/"*.dll "$MANAGED_DIR/"
+          cp "$refs/references/ucu6/"*.dll "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed/"
+          cp "$refs/ref/net10.0/"*.dll "$UCU7_REFERENCES_DIR/"
+          echo "Staged retail, UCU6, and UCU7 managed references (1.0.1)"
           rm -f "$RUNNER_TEMP/NuGet.Config"
       - name: Prepare BATTLETECH/Mods/ModTek
         if: inputs.modtek-download-url != ''
