@@ -13,6 +13,7 @@ internal class Mono472Platform : IPreloaderPlatform
 {
     private readonly string _mono472Directory;
     private readonly string _libDirectory;
+    private DynamicShimInjector _shimInjector;
 
     internal Mono472Platform(string mono472Directory, string libDirectory)
     {
@@ -32,6 +33,7 @@ internal class Mono472Platform : IPreloaderPlatform
 
     public void RegisterShimPatches(DynamicShimInjector shimInjector)
     {
+        _shimInjector = shimInjector;
         ShimInjectorPatches.Register(shimInjector);
         AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
     }
@@ -47,6 +49,10 @@ internal class Mono472Platform : IPreloaderPlatform
 
     public Assembly LoadIntoDefaultContext(string file, bool applyShim = true)
     {
+        if (applyShim && _shimInjector != null)
+        {
+            _shimInjector.InjectShimIfNecessary(ref file);
+        }
         return Assembly.LoadFile(file);
     }
 
