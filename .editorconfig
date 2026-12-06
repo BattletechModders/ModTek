@@ -7,21 +7,17 @@
 root = true
 
 # Don't use tabs for indentation.
-# Default to UTF-8 without BOM and LF line endings (matching .gitattributes) so editors and AI tools
-# do not introduce spurious line-1 BOM or CRLF diffs. Existing BOMs on untouched files can be normalized
-# in a single follow-up commit on master.
 [*]
 indent_style = space
 charset = utf-8
 end_of_line = lf
 trim_trailing_whitespace = true
-insert_final_newline = true
+
 # (Please don't specify an indent_size here; that has too many unintended consequences.)
 
 # Code files
 [*.{cs,csx,vb,vbx}]
 indent_size = 4
-charset = utf-8
 
 # XML + XML project files
 [*.{csproj,vbproj,vcxproj,vcxproj.filters,proj,projitems,shproj,nativeproj,locproj,builds,resx,ruleset,slnx,stylecop,xml,xsd}]
@@ -31,15 +27,14 @@ indent_size = 2
 [*.{props,targets,ruleset,config,nuspec,resx,vsixmanifest,vsct}]
 indent_size = 2
 
-# YAML / GitHub workflows
-[*.{yml,yaml}]
-indent_size = 2
-
 # JSON files
 [*.json]
 indent_size = 4
 
-# Markdown files (preserve two-space hard line breaks)
+# YAML files
+[*.{yml,yaml}]
+indent_size = 2
+
 [*.md]
 trim_trailing_whitespace = false # markdown has end of line space semantics
 
