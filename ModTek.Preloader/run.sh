@@ -82,19 +82,15 @@ case "${os_name}" in
     fi
 
     inherited_libraries="${DYLD_INSERT_LIBRARIES:-${STEAM_DYLD_INSERT_LIBRARIES:-}}"
-    bh_insert_libraries="${BASEDIR}/libbattlehinge.dylib${inherited_libraries:+:${inherited_libraries}}"
+    export DYLD_INSERT_LIBRARIES="${BASEDIR}/libbattlehinge.dylib${inherited_libraries:+:${inherited_libraries}}"
     if [ "$(uname -m)" = "arm64" ]; then
-      archs=" $(lipo -archs "$exec_path" 2>/dev/null || true) "
-      case "$archs" in
-        *" arm64 "*)
-          set -- env DYLD_INSERT_LIBRARIES="${bh_insert_libraries}" "$@"
-        ;;
+      case " $(lipo -archs "$exec_path" 2>/dev/null || true) " in
+        *" arm64 "*) ;;
         *)
-          set -- arch -x86_64 -e DYLD_INSERT_LIBRARIES="${bh_insert_libraries}" "$@"
+          # arch is a SIP-protected platform binary, so pass DYLD_INSERT_LIBRARIES explicitly for Rosetta.
+          set -- arch -x86_64 -e DYLD_INSERT_LIBRARIES="${DYLD_INSERT_LIBRARIES}" "$@"
         ;;
       esac
-    else
-      set -- env DYLD_INSERT_LIBRARIES="${bh_insert_libraries}" "$@"
     fi
   ;;
   *)
