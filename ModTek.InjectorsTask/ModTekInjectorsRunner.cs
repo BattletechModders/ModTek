@@ -57,9 +57,8 @@ public class ModTekInjectorsRunner : Task
     {
         var executingAssembly = Assembly.GetExecutingAssembly();
         var applicationDirectory = Path.GetDirectoryName(executingAssembly.Location)!;
-        var isCoreClr = Type.GetType("System.Runtime.Loader.AssemblyLoadContext") != null
-                        || Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader") != null;
-        var platformDirectory = Path.Combine(applicationDirectory, isCoreClr ? "coreclr10" : "mono472");
+        var platformSubdir = Environment.Version.Major >= 5 ? "coreclr10" : "mono472";
+        var platformDirectory = Path.Combine(applicationDirectory, platformSubdir);
 
         // works on .NET 10 (transparently uses AssemblyLoadContext) and .NET Framework 4.7.2
         var currentDomain = AppDomain.CurrentDomain;
