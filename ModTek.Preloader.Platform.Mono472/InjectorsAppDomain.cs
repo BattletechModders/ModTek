@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using ModTek.Common;
 using ModTek.Injectors;
@@ -12,6 +14,12 @@ internal class InjectorsAppDomain : MarshalByRefObject
 
     internal static void Run(string mono472Directory, string libDirectory)
     {
+        var rootLoadedAssemblies = AppDomain.CurrentDomain.GetAssemblies()
+            .Select(a => a.GetName().Name)
+            .Where(name => !string.IsNullOrEmpty(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
         // this AppDomain allows us to unload all dlls used by the Injectors
         // also it enforces isolation to allow running injectors during project build time
         var setup = new AppDomainSetup
@@ -33,7 +41,7 @@ internal class InjectorsAppDomain : MarshalByRefObject
                 )
                 .Unwrap();
 
-            @this.RunInjectors(mono472Directory, libDirectory);
+            @this.RunInjectors(mono472Directory, libDirectory, rootLoadedAssemblies);
         }
         finally
         {
@@ -41,9 +49,14 @@ internal class InjectorsAppDomain : MarshalByRefObject
         }
     }
 
-    private sealed class Mono472InjectorAssemblyLoader(string platformLibDirectory) : IInjectorAssemblyLoader
+    private sealed class Mono472InjectorAssemblyLoader(
+        string platformLibDirectory,
+        IReadOnlyCollection<string> alreadyLoadedAssemblies
+    ) : IInjectorAssemblyLoader
     {
         public string PlatformLibDirectory { get; } = platformLibDirectory;
+
+        public IReadOnlyCollection<string> AlreadyLoadedAssemblies { get; } = alreadyLoadedAssemblies;
 
         public Assembly LoadInjectorAssembly(string path)
         {
@@ -51,9 +64,9 @@ internal class InjectorsAppDomain : MarshalByRefObject
         }
     }
 
-    private void RunInjectors(string mono472Directory, string libDirectory)
+    private void RunInjectors(string mono472Directory, string libDirectory, string[] alreadyLoadedAssemblies)
     {
         new Mono472AssemblyResolver(mono472Directory, libDirectory).Install();
-        Runner.Run(new Mono472InjectorAssemblyLoader(mono472Directory));
+        Runner.Run(new Mono472InjectorAssemblyLoader(mono472Directory, alreadyLoadedAssemblies));
     }
 }

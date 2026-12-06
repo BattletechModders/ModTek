@@ -14,9 +14,9 @@ class AssemblyCache : IAssemblyResolver
     private readonly Dictionary<string, AssemblyBag> _assemblies = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AssemblyCandidate> _assemblyCandidates;
 
-    internal AssemblyCache(string platformLibDirectory)
+    internal AssemblyCache(string platformLibDirectory, IReadOnlyCollection<string> alreadyLoadedAssemblies)
     {
-        _assemblyCandidates = GatherAssemblyCandidates(platformLibDirectory);
+        _assemblyCandidates = GatherAssemblyCandidates(platformLibDirectory, alreadyLoadedAssemblies);
     }
 
     public AssemblyDefinition Resolve(AssemblyNameReference name)
@@ -54,25 +54,15 @@ class AssemblyCache : IAssemblyResolver
         return assemblyBag.Definition;
     }
 
-    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(string platformLibDirectory)
+    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(
+        string platformLibDirectory,
+        IReadOnlyCollection<string> alreadyLoadedAssemblies
+    )
     {
         var candidates = new Dictionary<string, AssemblyCandidate>(StringComparer.Ordinal);
-        // Combine assemblies already loaded in the active AppDomain with the baseline runtime assemblies
-        // (needed for root-AppDomain Mono libs when running inside InjectorsAppDomain, and build-time InjectorsTask).
-        var alreadyLoadedAssemblies = new HashSet<string>(
-            [
-                "mscorlib", "System", "System.Core", "Mono.Security", "System.Private.CoreLib", "netstandard"
-            ],
-            StringComparer.OrdinalIgnoreCase
-        );
-        foreach (var loadedAssembly in AppDomain.CurrentDomain.GetAssemblies())
-        {
-            var loadedName = loadedAssembly.GetName().Name;
-            if (!string.IsNullOrEmpty(loadedName))
-            {
-                alreadyLoadedAssemblies.Add(loadedName);
-            }
-        }
+        // Assemblies already loaded in the host runtime before injectors run (captured from the root AppDomain on Mono
+        // before entering ModTekInjectorsDomain) cannot be replaced by saving modified copies later.
+        var loaded = new HashSet<string>(alreadyLoadedAssemblies ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
         foreach (var searchDirectory in AssemblySearchPolicy.GetSearchDirectories(platformLibDirectory))
         {
             if (!Directory.Exists(searchDirectory))
@@ -87,7 +77,7 @@ class AssemblyCache : IAssemblyResolver
                 {
                     continue;
                 }
-                var isReadOnly = isReadOnlyDirectory || alreadyLoadedAssemblies.Contains(name);
+                var isReadOnly = isReadOnlyDirectory || loaded.Contains(name);
                 candidates[name] = new AssemblyCandidate(file, isReadOnly);
             }
         }

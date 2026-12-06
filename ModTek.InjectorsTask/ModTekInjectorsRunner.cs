@@ -130,6 +130,11 @@ public class ModTekInjectorsRunner : Task
     {
         public string PlatformLibDirectory { get; } = platformLibDirectory;
 
+        public IReadOnlyCollection<string> AlreadyLoadedAssemblies => AppDomain.CurrentDomain.GetAssemblies()
+            .Select(a => a.GetName().Name)
+            .Where(name => !string.IsNullOrEmpty(name))
+            .ToArray();
+
         public Assembly LoadInjectorAssembly(string path)
         {
             return Assembly.LoadFrom(path);

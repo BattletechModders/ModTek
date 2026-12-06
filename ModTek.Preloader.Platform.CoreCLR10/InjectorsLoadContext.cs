@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
@@ -23,6 +25,11 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext, IInjectorAssem
     }
 
     public string PlatformLibDirectory => _coreClrLibDirectory;
+
+    public IReadOnlyCollection<string> AlreadyLoadedAssemblies => AppDomain.CurrentDomain.GetAssemblies()
+        .Select(a => a.GetName().Name)
+        .Where(name => !string.IsNullOrEmpty(name))
+        .ToArray();
 
     public Assembly LoadInjectorAssembly(string path)
     {
