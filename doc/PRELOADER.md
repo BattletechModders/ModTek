@@ -45,6 +45,6 @@
 `Mods/ModTek/lib/` is split into shared libraries plus one subdirectory per target runtime:
 
 - `Mods/ModTek/lib/`: shared assemblies loaded on both runtimes. This includes assemblies targeting `netstandard2.0` and `net472` that are compatible with the CoreCLR runtime.
-- `Mods/ModTek/lib/mono472/`: assemblies that only run on Unity Mono (`.NET Framework 4.7.2` API) or are not needed on CoreCLR (with Unity 2018.4's `netstandard.dll` facade under `mono472/facades/` as a post-`Managed` fallback).
+- `Mods/ModTek/lib/mono472/`: assemblies that only run on Unity Mono (`.NET Framework 4.7.2` API) or are not needed on CoreCLR (with Unity 2018.4's `netstandard.dll` facade under `mono472/fallback/` as a post-`Managed` fallback).
 - `Mods/ModTek/lib/coreclr10/`: assemblies that only run on `.NET 10` CoreCLR (Unity 7).
 

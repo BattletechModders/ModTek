@@ -6,6 +6,20 @@
     <TargetFramework>net472</TargetFramework>
     <DefineConstants Condition="'$(ModTekTarget)' == 'retail'">$(DefineConstants);MODTEK_RETAIL</DefineConstants>
     <DefineConstants Condition="'$(ModTekTarget)' == 'ucu6'">$(DefineConstants);MODTEK_UCU6</DefineConstants>
+    <UseManagedBcl Condition="Exists('$(BattleTechGameDir)\BattleTech_Data\Managed\mscorlib.dll')">true</UseManagedBcl>
+  </PropertyGroup>
+
+  <!-- Local game installs ship Mono's BCL in Managed\; prefer it so IDEs decompile Mono internals. -->
+  <PropertyGroup Condition="'$(UseManagedBcl)' == 'true'">
+    <AssemblySearchPaths>
+      {HintPathFromItem};
+      $(BattleTechGameDir)\BattleTech_Data\Managed
+    </AssemblySearchPaths>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+  </PropertyGroup>
+
+  <!-- Stripped CI reference packages omit BCL assemblies; fall back to net472 reference assemblies. -->
+  <PropertyGroup Condition="'$(UseManagedBcl)' != 'true'">
     <AssemblySearchPaths>
       {HintPathFromItem};
       {TargetFrameworkDirectory};
@@ -17,8 +31,21 @@
     <PackageReference Include="GitVersion.MsBuild">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Condition="'$(UseManagedBcl)' != 'true'">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <!-- DisableImplicitFrameworkReferences -->
+  <ItemGroup Condition="'$(UseManagedBcl)' == 'true'">
+    <Reference Include="mscorlib">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="System">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="System.Core">
+      <Private>False</Private>
+    </Reference>
   </ItemGroup>
 </Project>
