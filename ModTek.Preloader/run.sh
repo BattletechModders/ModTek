@@ -52,49 +52,6 @@ if [ -n "$exec_path" ] && [ "$#" -gt 0 ]; then
   shift
 fi
 
-read_ini_key() {
-  awk -F= -v sec="$1" -v key="$2" '
-    BEGIN { cur="" }
-    { gsub(/\r$/, "") }
-    /^[ \t]*[#;]/ || /^[ \t]*$/ { next }
-    /^[ \t]*\[/ {
-      s=$0; sub(/^[ \t]*\[/, "", s); sub(/\].*$/, "", s);
-      gsub(/^[ \t]+|[ \t]+$/, "", s); cur=tolower(s); next
-    }
-    tolower(cur) == tolower(sec) {
-      k=$1; gsub(/^[ \t]+|[ \t]+$/, "", k);
-      if (tolower(k) == tolower(key)) {
-        v=substr($0, index($0, "=") + 1);
-        gsub(/^[ \t]+|[ \t]+$/, "", v);
-        print v; exit
-      }
-    }
-  ' "${BASEDIR}/doorstop_config.ini" 2>/dev/null || true
-}
-
-to_bool_01() {
-  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
-    true|1|yes) printf '1' ;;
-    false|0|no) printf '0' ;;
-    *) printf '%s' "$1" ;;
-  esac
-}
-
-to_posix_slashes() {
-  printf '%s' "$1" | tr '\\' '/' | tr ';' ':'
-}
-
-if [ -f "${BASEDIR}/doorstop_config.ini" ]; then
-  v="$(read_ini_key General enabled)"; if [ -n "$v" ]; then export DOORSTOP_ENABLED="$(to_bool_01 "$v")"; fi
-  v="$(read_ini_key General target_assembly)"; if [ -n "$v" ]; then export DOORSTOP_TARGET_ASSEMBLY="$(to_posix_slashes "$v")"; fi
-  v="$(read_ini_key UnityMono dll_search_path_override)"; if [ -n "$v" ]; then export DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE="$(to_posix_slashes "$v")"; fi
-  v="$(read_ini_key UnityMono dll_search_path_fallback)"; if [ -n "$v" ]; then export BH_MONO_DLL_SEARCH_PATH_FALLBACK="$(to_posix_slashes "$v")"; fi
-  v="$(read_ini_key UnityMono debug_enabled)"; if [ -n "$v" ]; then export DOORSTOP_MONO_DEBUG_ENABLED="$(to_bool_01 "$v")"; fi
-  v="$(read_ini_key UnityMono debug_address)"; if [ -n "$v" ]; then export DOORSTOP_MONO_DEBUG_ADDRESS="$v"; fi
-  v="$(read_ini_key UnityMono debug_suspend)"; if [ -n "$v" ]; then export DOORSTOP_MONO_DEBUG_SUSPEND="$(to_bool_01 "$v")"; fi
-  v="$(read_ini_key CoreCLR platform_lib_dir)"; if [ -n "$v" ]; then export BH_CORECLR_PLATFORM_DIR="$(to_posix_slashes "$v")"; fi
-fi
-
 os_name="$(uname -s)"
 case "${os_name}" in
   Linux*)
@@ -107,7 +64,7 @@ case "${os_name}" in
     # Prevent Mono System.ConsoleDriver terminfo errors on newer Linux distros.
     export TERM="xterm"
     export LD_LIBRARY_PATH="${BASEDIR}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
-    export LD_PRELOAD="${BASEDIR}/libbattlehinge.so${LD_PRELOAD:+:${LD_PRELOAD}}"
+    export LD_PRELOAD="libbattlehinge.so${LD_PRELOAD:+:${LD_PRELOAD}}"
 
     if [ "${MODTEK_DISABLE_ASLR:-}" = "true" ]; then
       set -- "setarch" "-R" "$@"
