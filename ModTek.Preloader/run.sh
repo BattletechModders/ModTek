@@ -1,144 +1,100 @@
 #!/usr/bin/env bash
-# Doorstop run script copied from BepInEx and optimized for ModTek
-# macOS: bash 3.2
-# Steam on Linux: bash 4+
-set -eux
+# BattleHinge cross-platform POSIX launcher (Linux x64 + macOS Universal2)
+# Clean-room LGPL-2.1 script compatible with macOS bash 3.2 and Linux bash 4+.
+set -eu
 
-executable_name="BattleTech"
+BH_EXEC_NAME="${BH_EXECUTABLE_NAME:-BattleTech}"
 
-# Use POSIX-compatible way to get the directory of this script
-a="/$0"; a=${a%/*}; a=${a#/}; a=${a:-.}; BASEDIR=$(cd "$a" || exit; pwd -P)
+# Resolve the directory containing this script cleanly without relying on readlink -f.
+script_dir_part="${0%/*}"
+if [ "$script_dir_part" = "$0" ]; then
+  script_dir_part="."
+fi
+BASEDIR="$(cd "$script_dir_part" && pwd -P)"
 
-echo "cmdline:"
-echo "$@"
-
-if (( $# > 0 ))
-then # only do this complicated logic if there are arguments
-  argc=$#
-  i=0
-  inserted_run=0
-
-  while (( i < argc ))
-  do  # continue rotating until all args processed
-    arg="$1"
-    shift
-    (( ++i ))
-
-    if [[ -x "$arg" && "$(basename "$arg")" == "$executable_name" ]]
-    then  # found executable
-      if (( i == 1 ))
-      then # just set executable_path and break, no need to delay startup
-        executable_path="$arg"
-        break
-      else # need to delay startup, so insert run.sh before executable
-        inserted_run=1
-        set -- "$@" "${BASEDIR}/run.sh" "$arg"
-      fi
-    else
-      # rotate arguments
-      set -- "$@" "$arg"
-    fi
-  done
-
-  if (( inserted_run ))
-  then
-    echo "new cmdline:"
-    echo "$@"
-    exec "$@"
-  fi
+if [ "${BH_TRACE:-0}" = "1" ]; then
+  set -x
 fi
 
-# Setup logging to file and terminal
-#logfile="${BASEDIR}/run.log"
-#exec > >(tee -a "$logfile") 2>&1
+# When invoked as a Steam wrapper ("./run.sh %command% [args...]"), Steam or a pre-launcher
+# may pass shim commands ahead of BattleTech. Inject ourselves immediately before the binary.
+exec_path=""
+forward_args=()
+inserted=0
+idx=0
 
-# get doorstop settings for linux/mac from the ini (why does doorstop not do this for us?)
-doorstop_config() { grep "^${1}=" "${BASEDIR}/doorstop_config.ini" | cut -d= -f2- ; }
-doorstop_convert_bool() {
-  case "$(tr '[:upper:]' '[:lower:]')" in
-    true|t|1|y|yes) echo 1 ;;
-    *) echo 0 ;;
-  esac
-}
-doorstop_convert_path() { tr '\\' '/' | tr ';' ':' ; }
-export DOORSTOP_MONO_DEBUG_ENABLED="$(doorstop_config debug_enabled | doorstop_convert_bool)"
-export DOORSTOP_MONO_DEBUG_ADDRESS="$(doorstop_config debug_address)"
-export DOORSTOP_MONO_DEBUG_SUSPEND="$(doorstop_config debug_suspend | doorstop_convert_bool)"
-export DOORSTOP_ENABLED="$(doorstop_config enabled | doorstop_convert_bool)"
-export DOORSTOP_TARGET_ASSEMBLY="$(doorstop_config target_assembly | doorstop_convert_path)"
-export DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE="$(doorstop_config dll_search_path_override | doorstop_convert_path)"
+for arg in "$@"; do
+  if [ "$inserted" -eq 0 ] && [ -x "$arg" ] && [ "$(basename "$arg")" = "$BH_EXEC_NAME" ]; then
+    if [ "$idx" -eq 0 ]; then
+      exec_path="$arg"
+    else
+      inserted=1
+      forward_args+=("${BASEDIR}/run.sh" "$arg")
+    fi
+  else
+    forward_args+=("$arg")
+  fi
+  idx=$((idx + 1))
+done
 
-os_type="$(uname -s)"
-case ${os_type} in
+if [ "$inserted" -eq 1 ]; then
+  exec "${forward_args[@]}"
+fi
+
+if [ "${#forward_args[@]}" -gt 0 ]; then
+  set -- "${forward_args[@]}"
+else
+  set --
+fi
+
+# Drop the first arg if we already captured it into exec_path so remaining game args stay intact.
+if [ -n "$exec_path" ] && [ "$#" -gt 0 ]; then
+  shift
+fi
+
+os_name="$(uname -s)"
+case "${os_name}" in
   Linux*)
-    # guess executable path if launched without specifying an executable
-    if [ -z "${executable_path:-}" ]
-    then
-      executable_path="${BASEDIR}/${executable_name}"
+    if [ -z "$exec_path" ]; then
+      exec_path="${BASEDIR}/${BH_EXEC_NAME}"
       cd "${BASEDIR}"
     fi
-    set -- "$executable_path" "$@"
+    set -- "$exec_path" "$@"
 
-    #Fix for Mono error On Ubuntu 22.04 LTS and probably others 'System.ConsoleDriver' threw an exception. ---> System.Exception: Magic number is wrong: 542
-    #Fix discussion at https://stackoverflow.com/questions/49242075/mono-bug-magic-number-is-wrong-542
+    # Prevent Mono System.ConsoleDriver terminfo errors on newer Linux distros.
     export TERM="xterm"
-
     export LD_LIBRARY_PATH="${BASEDIR}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
-    export LD_PRELOAD="libdoorstop.so${LD_PRELOAD:+:${LD_PRELOAD}}"
+    export LD_PRELOAD="libbattlehinge.so${LD_PRELOAD:+:${LD_PRELOAD}}"
 
-    # disable ASLR which causes issues with runtime patching on some systems
-    if [ "${MODTEK_DISABLE_ASLR:-}" = "true" ]
-    then
+    if [ "${MODTEK_DISABLE_ASLR:-}" = "true" ]; then
       set -- "setarch" "-R" "$@"
     fi
   ;;
   Darwin*)
-    # Doorstop resolves these paths against the current working directory, which
-    # depends on the launcher: Steam starts in the install root, GOG starts in
-    # Contents/Resources. Anchor them to BASEDIR so either launcher works.
-    # See https://github.com/NeighTools/UnityDoorstop/issues/67
-    abs_path() { case "$1" in /*) echo "$1" ;; *) echo "$BASEDIR/$1" ;; esac; }
-    resolve_executable_path() {
-      local p="$1" l
-      while [ -L "$p" ]; do
-        l="$(readlink "$p")"
-        case "$l" in /*) p="$l" ;; *) p="$(dirname "$p")/$l" ;; esac
-      done
-      echo "$p"
-    }
-
-    contents_path="$(dirname "$BASEDIR")"
-    DOORSTOP_TARGET_ASSEMBLY="$(abs_path "$DOORSTOP_TARGET_ASSEMBLY")"
-    DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE="$(abs_path "$DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE")"
-
-    # guess executable path if launched without specifying an executable
-    if [ -z "${executable_path:-}" ]
-    then
-      # BASEDIR should be the Resources directory
-      executable_path="$contents_path/MacOS/${executable_name}"
+    contents_dir="$(dirname "$BASEDIR")"
+    if [ -z "$exec_path" ]; then
+      exec_path="${contents_dir}/MacOS/${BH_EXEC_NAME}"
     fi
-    executable_path="$(resolve_executable_path "$executable_path")"
-    set -- "$executable_path" "$@"
+    set -- "$exec_path" "$@"
+
+    if [ -d "${BASEDIR}/Data" ] && { [ ! -e "${BASEDIR}/BattleTech_Data" ] || [ -L "${BASEDIR}/BattleTech_Data" ]; }; then
+      ln -fs Data "${BASEDIR}/BattleTech_Data"
+    fi
 
     inherited_libraries="${DYLD_INSERT_LIBRARIES:-${STEAM_DYLD_INSERT_LIBRARIES:-}}"
-    doorstop_insert_libraries="${BASEDIR}/libdoorstop.dylib${inherited_libraries:+:${inherited_libraries}}"
-
-    # BT is x86_64-only today, so force Rosetta on Apple Silicon. arch is a
-    # platform binary, so DYLD_* has to be passed to the game explicitly.
-    set -- arch -x86_64 \
-      -e DYLD_INSERT_LIBRARIES="${doorstop_insert_libraries}" \
-      "$@"
-
-    # fix mods wanting BattleTech_Data
-    (
-      cd "$BASEDIR" || exit 99
-      ln -fs Data BattleTech_Data
-    )
+    export DYLD_INSERT_LIBRARIES="${BASEDIR}/libbattlehinge.dylib${inherited_libraries:+:${inherited_libraries}}"
+    if [ "$(uname -m)" = "arm64" ]; then
+      case " $(lipo -archs "$exec_path" 2>/dev/null || true) " in
+        *" arm64 "*) ;;
+        *)
+          # arch is a SIP-protected platform binary, so pass DYLD_INSERT_LIBRARIES explicitly for Rosetta.
+          set -- arch -x86_64 -e DYLD_INSERT_LIBRARIES="${DYLD_INSERT_LIBRARIES}" "$@"
+        ;;
+      esac
+    fi
   ;;
   *)
-    # alright who is running games on freebsd
-    echo "Unknown operating system (${os_type})"
-    echo "Make an issue at https://github.com/NeighTools/UnityDoorstop"
+    echo "Unsupported operating system (${os_name})" >&2
     exit 1
   ;;
 esac

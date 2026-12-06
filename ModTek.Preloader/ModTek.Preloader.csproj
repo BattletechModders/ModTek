@@ -1,41 +1,54 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\CommonBattleTech.props" />
+  <Import Project="..\CommonNetStandard.props" />
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
       <LibFiles Include="$(OutDir)*.dll" />
-      <DoorstopFiles Include="run.sh;doorstop_config.ini" />
+      <BootstrapperFiles Include="run.sh;doorstop_config.ini" />
     </ItemGroup>
     <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekLibDir)" />
-    <Copy SourceFiles="@(DoorstopFiles)" DestinationFolder="$(BattleTechGameDir)\" />
+    <Copy SourceFiles="@(BootstrapperFiles)" DestinationFolder="$(BattleTechGameDir)\" />
     <MakeDir Directories="$(BattleTechGameDir)\Mods\ModTek\AssembliesOverride" />
   </Target>
 
-  <Target Name="DoorstopDownloadAndInstall" BeforeTargets="CopyFilesToGame" Condition="!Exists('$(MSBuildProjectExtensionsPath)\doorstop') Or !Exists('$(BattleTechGameDir)\winhttp.dll')">
+  <Target Name="BattleHingeDownloadAndInstall" BeforeTargets="CopyFilesToGame" Condition="!Exists('$(BattleHingeIntDir)\win-x64\winhttp.dll') Or !Exists('$(BattleTechGameDir)\winhttp.dll') Or !Exists('$(BattleTechGameDir)\libbattlehinge.so') Or !Exists('$(BattleTechGameDir)\libbattlehinge.dylib')">
     <PropertyGroup>
-      <DoorstopUrl>https://github.com/BattletechModders/UnityDoorstop/releases/download/4.4.1steamfix/doorstop_all_4.4.1steamfix.zip</DoorstopUrl>
-      <DoorstopIntDir>$(MSBuildProjectExtensionsPath)\doorstop</DoorstopIntDir>
+      <BattleHingeVersion>0.1.1</BattleHingeVersion>
+      <BattleHingeUrl>https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge/releases/download/v$(BattleHingeVersion)/battlehinge_all_$(BattleHingeVersion).zip</BattleHingeUrl>
+      <BattleHingeIntDir>$(MSBuildProjectExtensionsPath)\battlehinge\$(BattleHingeVersion)</BattleHingeIntDir>
     </PropertyGroup>
-    <DownloadFile SourceUrl="$(DoorstopUrl)" DestinationFolder="$(DoorstopIntDir)" />
-    <Unzip SourceFiles="$(DoorstopIntDir)\doorstop_all_4.4.1steamfix.zip" DestinationFolder="$(DoorstopIntDir)" />
-    <Copy SourceFiles="$(DoorstopIntDir)\doorstop_win_release\x64\winhttp.dll" DestinationFolder="$(BattleTechGameDir)" />
-    <Copy SourceFiles="$(DoorstopIntDir)\doorstop_linux_release\x64\libdoorstop.so" DestinationFolder="$(BattleTechGameDir)" />
-    <Copy SourceFiles="$(DoorstopIntDir)\doorstop_macos_release\universal\libdoorstop.dylib" DestinationFolder="$(BattleTechGameDir)" />
-    <Copy SourceFiles="$(DoorstopIntDir)\doorstop_win_verbose\x64\winhttp.dll" DestinationFolder="$(BattleTechGameDir)\doorstop\verbose" />
-    <Copy SourceFiles="$(DoorstopIntDir)\doorstop_linux_verbose\x64\libdoorstop.so" DestinationFolder="$(BattleTechGameDir)\doorstop\verbose" />
-    <Copy SourceFiles="$(DoorstopIntDir)\doorstop_macos_verbose\universal\libdoorstop.dylib" DestinationFolder="$(BattleTechGameDir)\doorstop\verbose" />
+    <DownloadFile SourceUrl="$(BattleHingeUrl)" DestinationFolder="$(BattleHingeIntDir)" />
+    <Unzip SourceFiles="$(BattleHingeIntDir)\battlehinge_all_$(BattleHingeVersion).zip" DestinationFolder="$(BattleHingeIntDir)" />
+    <Copy SourceFiles="$(BattleHingeIntDir)\win-x64\winhttp.dll" DestinationFolder="$(BattleTechGameDir)" />
+    <Copy SourceFiles="$(BattleHingeIntDir)\linux-x64\libbattlehinge.so" DestinationFolder="$(BattleTechGameDir)" />
+    <Copy SourceFiles="$(BattleHingeIntDir)\macos-universal\libbattlehinge.dylib" DestinationFolder="$(BattleTechGameDir)" />
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="HarmonyX" />
-    <PackageReference Include="MonoMod.RuntimeDetour" /> <!-- patch RuntimeDetour to a newer version than HarmonyX provides -->
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.Mono472" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.CoreCLR10" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all"  />
+    <PackageReference Include="GitVersion.MsBuild">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="HarmonyX">
+      <PrivateAssets>All</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <PackageReference Include="MonoMod.RuntimeDetour">
+      <PrivateAssets>All</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+    <!-- we only care about Mono.Cecil but HarmonyX pins the version -->
+    <Reference Include="Mono.Cecil">
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
-    <ProjectReference Include="..\HarmonyXInterop\Harmony109Interop\Harmony109Interop.csproj" Private="false" ExcludeAssets="all" />
-    <ProjectReference Include="..\HarmonyXInterop\Harmony12Interop\Harmony12Interop.csproj" Private="false" ExcludeAssets="all" />
-    <ProjectReference Include="..\HarmonyXInterop\HarmonyXInterop\HarmonyXInterop.csproj" Private="false" ExcludeAssets="all" />
   </ItemGroup>
 </Project>

@@ -20,7 +20,7 @@ internal static class CustomAssembliesLoader
             Log.Main.Debug?.Log($"Request to resolve custom assembly {assemblyName}");
             if (registeredAssemblyPaths.TryGetValue(assemblyName.Name, out var assemblyPath))
             {
-                var assembly = Assembly.LoadFile(assemblyPath);
+                var assembly = Assembly.LoadFrom(assemblyPath);
                 Log.Main.Info?.Log($"Loaded custom assembly {AssemblyUtils.GetLocationOrName(assembly)}");
                 res = assembly;
             }
@@ -43,7 +43,14 @@ internal static class CustomAssembliesLoader
         {
             yield break;
         }
-        AppDomain.CurrentDomain.ReflectionOnlyAssemblyResolve += ResolveAssembly;
+        try
+        {
+            AppDomain.CurrentDomain.ReflectionOnlyAssemblyResolve += ResolveAssembly;
+        }
+        catch (PlatformNotSupportedException)
+        {
+            // reflection-only loading is gone on CoreCLR
+        }
         AppDomain.CurrentDomain.AssemblyResolve += ResolveAssembly;
 
         var sliderText = "Processing assemblies";

@@ -10,12 +10,15 @@ namespace ModTek.Injectors;
 
 internal class InjectionCacheManifest
 {
+    private readonly string _platformLibDirectory;
+
     internal bool IsUpToDate { get; }
 
-    internal InjectionCacheManifest()
+    internal InjectionCacheManifest(string platformLibDirectory)
     {
+        _platformLibDirectory = platformLibDirectory;
         var expected = GetExpectedManifestContent();
-        var actual = GetActualManifestContent();
+        var actual = GetActualManifestContent(platformLibDirectory);
         // File.WriteAllText("Mods/.modtek/cache_a.csv", actual);
         // File.WriteAllText("Mods/.modtek/cache_e.csv", expected);
         IsUpToDate = string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase);
@@ -31,7 +34,7 @@ internal class InjectionCacheManifest
 
     internal void RefreshAndSave()
     {
-        var content = GetActualManifestContent();
+        var content = GetActualManifestContent(_platformLibDirectory);
         File.WriteAllText(Paths.InjectionCacheManifestFile, content);
     }
 
@@ -52,7 +55,7 @@ internal class InjectionCacheManifest
         return null;
     }
 
-    internal static string GetActualManifestContent()
+    internal static string GetActualManifestContent(string platformLibDirectory = null)
     {
         var files = new List<string>();
         // input
@@ -60,9 +63,9 @@ internal class InjectionCacheManifest
 
         // preloader
         files.Add(Paths.PreloaderConfigFile);
-        if (Directory.Exists(Paths.ModTekLibDirectory))
+        foreach (var libDir in AssemblySearchPolicy.GetModTekLibDirectories(platformLibDirectory))
         {
-            files.AddRange(Directory.GetFiles(Paths.ModTekLibDirectory, "*.dll"));
+            files.AddRange(Directory.GetFiles(libDir, "*.dll"));
         }
         files.AddRange(Directory.GetFiles(Paths.InjectorsDirectory));
         if (Directory.Exists(Paths.AssembliesOverrideDirectory))

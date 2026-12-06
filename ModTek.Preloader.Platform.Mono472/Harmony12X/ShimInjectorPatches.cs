@@ -30,42 +30,73 @@ internal static class ShimInjectorPatches
         }
 
         var harmony = new HarmonyLib.Harmony("ModTekPreloader.Harmony12X");
+        harmony.PatchAll(typeof(AssemblyLoadFromPatch));
         harmony.PatchAll(typeof(AssemblyLoadPatches));
         if (Config.Instance.Harmony12XFakeAssemblyLocationEnabled)
         {
             harmony.PatchAll(typeof(AssemblyLocationPatch));
         }
-        AssemblyOriginalPathTracker.SetupAssemblyResolve();
+    }
+
+    private static void InjectPath(ref string assemblyFile)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(assemblyFile))
+            {
+                return;
+            }
+
+            assemblyFile = Path.GetFullPath(assemblyFile);
+            if (assemblyFile.StartsWith(Paths.AssembliesShimmedDirectory))
+            {
+                return;
+            }
+
+            AssemblyOriginalPathTracker.AddAssemblyPathsInSameDirectory(assemblyFile);
+            _shimInjector.InjectShimIfNecessary(ref assemblyFile);
+        }
+        catch (Exception e)
+        {
+            Logger.Main.Log("Exception injecting shim: " + e);
+        }
+    }
+
+    private static bool FakeLocation(Assembly assembly, ref string result)
+    {
+        if (AssemblyOriginalPathTracker.TryGetLocation(assembly.GetName().Name, out var path))
+        {
+            result = path;
+            return false;
+        }
+        return true;
+    }
+
+    // Unity 6 Mono's LoadFrom helper adds a StackCrawlMark& parameter, while retail 2018.4 uses (string, bool)
+    private static class AssemblyLoadFromPatch
+    {
+        private static MethodBase TargetMethod()
+        {
+            const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+            var stackCrawlMark = typeof(object).Assembly.GetType("System.Threading.StackCrawlMark")?.MakeByRefType();
+            return (stackCrawlMark != null
+                    ? typeof(Assembly).GetMethod(nameof(Assembly.LoadFrom), flags, null, new[] { typeof(string), typeof(bool), stackCrawlMark }, null)
+                    : null)
+                ?? typeof(Assembly).GetMethod(nameof(Assembly.LoadFrom), flags, null, new[] { typeof(string), typeof(bool) }, null)
+                ?? typeof(Assembly).GetMethod(nameof(Assembly.LoadFrom), BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(string) }, null);
+        }
+
+        [HarmonyPatch]
+        [HarmonyPrefix]
+        private static void LoadFrom_Prefix(ref string __0)
+        {
+            InjectPath(ref __0);
+        }
     }
 
     // nesting avoids this being loaded by Utilities.BuildExtensionMethodCacheForType
     private static class AssemblyLoadPatches
     {
-        [HarmonyPatch(typeof(Assembly), nameof(Assembly.LoadFrom), typeof(string), typeof(bool))]
-        [HarmonyPrefix]
-        private static void LoadFrom_Prefix(ref string assemblyFile)
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(assemblyFile))
-                {
-                    return;
-                }
-
-                assemblyFile = Path.GetFullPath(assemblyFile);
-                if (assemblyFile.StartsWith(Paths.AssembliesShimmedDirectory))
-                {
-                    return;
-                }
-
-                AssemblyOriginalPathTracker.AddAssemblyPathsInSameDirectory(assemblyFile);
-                _shimInjector.InjectShimIfNecessary(ref assemblyFile);
-            }
-            catch (Exception e)
-            {
-                Logger.Main.Log("Exception injecting shim: " + e);
-            }
-        }
 
         [HarmonyPatch(typeof(AppDomain), "LoadAssembly", MethodType.Normal)]
         [HarmonyPrefix]
@@ -98,12 +129,7 @@ internal static class ShimInjectorPatches
         [HarmonyPrefix]
         private static bool Location(Assembly __instance, ref string __result)
         {
-            if (AssemblyOriginalPathTracker.TryGetLocation(__instance.GetName().Name, out var path))
-            {
-                __result = path;
-                return false;
-            }
-            return true;
+            return FakeLocation(__instance, ref __result);
         }
     }
 }

@@ -1,4 +1,6 @@
-﻿on:
+﻿# Reusable workflow imported directly by ModTek and downstream mods (BattletechModders/MechEngineer,
+# CustomComponents, CustomFilters). Preserve existing inputs/defaults and statically verify changes against them.
+on:
   workflow_call:
     inputs:
       checkout-directory:
@@ -26,14 +28,24 @@
         required: false
         default: 'latest'
         type: string
-    secrets:
-      MANAGED_ARCHIVE_PW:
-        required: true
-      MANAGED_ARCHIVE_URL:
-        required: true
-
+      artifact-name:
+        description: 'Upload the build output under this artifact name when set.'
+        required: false
+        default: ''
+        type: string
+      publish-release:
+        description: 'Publish from this job; disable when a caller aggregates artifacts.'
+        required: false
+        default: true
+        type: boolean
+      managed-refs-source:
+        description: 'How to populate BattleTech_Data/Managed: archive (MANAGED_ARCHIVE_URL/PW, default for downstream mods) or btucu-package (private UCU NuGet bundle).'
+        required: false
+        default: 'archive'
+        type: string
 permissions:
   contents: write
+  packages: read
 
 jobs:
   mod-builder:
@@ -43,6 +55,9 @@ jobs:
       BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH
       MODS_DIR: ${{ github.workspace }}/BATTLETECH/Mods # only there to make it clear its Mods not mods
       MANAGED_DIR: ${{ github.workspace }}/BATTLETECH/BattleTech_Data/Managed
+      UCU6_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-UCU6
+      UCU7_REFERENCES_DIR: ${{ github.workspace }}/UCU7-Managed
+      UCU7_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-UCU7
       DIST_DIR: ${{ github.workspace }}/dist
     steps:
       - name: Setup dotnet
@@ -50,8 +65,8 @@ jobs:
         with:
           dotnet-version: 11
       - name: Prepare BATTLETECH/BattleTech_Data/Managed
+        if: inputs.managed-refs-source == 'archive'
         env:
-          # TODO migrate these to a org-private git repo or org-private nuget package repo
           MANAGED_ARCHIVE_URL: ${{ secrets.MANAGED_ARCHIVE_URL }}
           MANAGED_ARCHIVE_PW: ${{ secrets.MANAGED_ARCHIVE_PW }}
         run: |
@@ -59,6 +74,36 @@ jobs:
           mkdir -p "$MANAGED_DIR"
           7z e -p"$MANAGED_ARCHIVE_PW" -o"$MANAGED_DIR" Managed.7z
           rm Managed.7z
+      - name: Prepare pinned managed references from GitHub Packages
+        if: inputs.managed-refs-source == 'btucu-package'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > "$RUNNER_TEMP/NuGet.Config" <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration><packageSources><clear />
+            <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+            <add key="btucu" value="https://nuget.pkg.github.com/BATTLETECH-Unofficial-Community-Update/index.json" />
+          </packageSources></configuration>
+          EOF
+          export NuGetPackageSourceCredentials_btucu="Username=${GITHUB_ACTOR};Password=${GITHUB_TOKEN}"
+          mkdir -p "$RUNNER_TEMP/managedrefs"
+          cat > "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" <<'EOF'
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
+          <TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>
+          <PackageReference Include="battletech-ucu7-managedrefs" Version="1.0.1" />
+          </ItemGroup></Project>
+          EOF
+          dotnet restore "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" \
+            --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
+          refs="$HOME/.nuget/packages/battletech-ucu7-managedrefs/1.0.1"
+          mkdir -p "$MANAGED_DIR" "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed" "$UCU7_REFERENCES_DIR" "$UCU7_BATTLETECH_DIR/BattleTech_Data/Managed"
+          cp "$refs/references/retail/"*.dll "$MANAGED_DIR/"
+          cp "$refs/references/ucu6/"*.dll "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed/"
+          cp "$refs/ref/net10.0/"*.dll "$UCU7_REFERENCES_DIR/"
+          cp "$refs/ref/net10.0/"*.dll "$UCU7_BATTLETECH_DIR/BattleTech_Data/Managed/"
+          echo "Staged retail, UCU6, and UCU7 managed references (1.0.1)"
+          rm -f "$RUNNER_TEMP/NuGet.Config"
       - name: Prepare BATTLETECH/Mods/ModTek
         if: inputs.modtek-download-url != ''
         continue-on-error: true # not all mods require ModTek, just more convenient to have it installed by default
@@ -78,8 +123,16 @@ jobs:
         working-directory: ${{ inputs.checkout-directory }}
         run: ${{ inputs.build-script }}
 
+      - name: Upload build artifact
+        if: inputs.artifact-name != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ env.DIST_DIR }}/*
+          if-no-files-found: error
+
       - name: Release Latest
-        if: inputs.latest-unstable-tag != '' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+        if: inputs.publish-release && inputs.latest-unstable-tag != '' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
         working-directory: ${{ inputs.checkout-directory }}
         env:
           LATEST_UNSTABLE_TAG: ${{ inputs.latest-unstable-tag }}
@@ -98,7 +151,7 @@ jobs:
             --prerelease
 
       - name: Release Tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: inputs.publish-release && startsWith(github.ref, 'refs/tags/v')
         working-directory: ${{ inputs.checkout-directory }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
