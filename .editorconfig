@@ -1,4 +1,5 @@
 # from https://raw.githubusercontent.com/dotnet/roslyn/main/.editorconfig
+# File type lists also based on https://github.com/dotnet/runtime/blob/main/.editorconfig
 
 # EditorConfig is awesome: https://EditorConfig.org
 
@@ -22,8 +23,8 @@ insert_final_newline = true
 indent_size = 4
 charset = utf-8
 
-# XML + XML project/solution files
-[*.{csproj,slnx,vbproj,vcxproj,vcxproj.filters,proj,projitems,shproj,xml,xsd}]
+# XML + XML project files
+[*.{csproj,vbproj,vcxproj,vcxproj.filters,proj,projitems,shproj,nativeproj,locproj,builds,resx,ruleset,slnx,stylecop,xml,xsd}]
 indent_size = 2
 
 # XML config files
@@ -40,12 +41,16 @@ indent_size = 4
 
 # Markdown files (preserve two-space hard line breaks)
 [*.md]
-trim_trailing_whitespace = false
+trim_trailing_whitespace = false # markdown has end of line space semantics
 
 # Shell script files
 [*.sh]
 end_of_line = lf
 indent_size = 2
+
+# Windows scripts
+[*.{cmd,bat}]
+end_of_line = crlf
 
 # Dotnet code style settings:
 [*.{cs,vb}]
@@ -202,7 +207,7 @@ csharp_new_line_between_query_expression_clauses = true
 csharp_indent_block_contents = true
 csharp_indent_braces = false
 csharp_indent_case_contents = true
-csharp_indent_case_contents_when_block = true
+csharp_indent_case_contents_when_block = false
 csharp_indent_switch_labels = true
 csharp_indent_labels = flush_left
 

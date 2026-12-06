@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using BattleTech;
 using ModTek.Features.Manifest.MDD;
 using ModTek.Misc;
@@ -94,7 +94,7 @@ internal class FileVersionTuple : IEquatable<FileVersionTuple>
             return false;
         }
 
-        return Equals((FileVersionTuple) obj);
+        return Equals((FileVersionTuple)obj);
     }
 
     public override int GetHashCode()

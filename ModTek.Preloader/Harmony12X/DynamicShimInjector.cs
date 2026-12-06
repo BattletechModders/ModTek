@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -127,7 +127,7 @@ internal class DynamicShimInjector
         }
 
         var text = $"Loading shimmed assembly {name} from memory";
-        text += $", shimming took {(DateTime.Now-begin).TotalSeconds:#0.000}s";
+        text += $", shimming took {(DateTime.Now - begin).TotalSeconds:#0.000}s";
         text += ".";
         Logger.Main.Log(text);
     }

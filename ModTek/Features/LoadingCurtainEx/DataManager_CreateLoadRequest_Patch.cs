@@ -1,4 +1,4 @@
-﻿using BattleTech.Data;
+using BattleTech.Data;
 using ModTek.Util.Stopwatch;
 
 namespace ModTek.Features.LoadingCurtainEx;
@@ -11,7 +11,7 @@ internal static class DataManager_CreateLoadRequest_Patch
         return ModTek.Enabled && ModTek.Config.ProfilerEnabled;
     }
 
-    private static MTStopwatch _stopwatch =  new();
+    private static MTStopwatch _stopwatch = new();
 
     public static void Prefix(out long __state)
     {

@@ -59,7 +59,7 @@ public class ModEntry
 
     public ModEntry copy()
     {
-        return (ModEntry) MemberwiseClone();
+        return (ModEntry)MemberwiseClone();
     }
 
     [JsonIgnore]

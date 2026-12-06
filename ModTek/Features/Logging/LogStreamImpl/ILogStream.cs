@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace ModTek.Features.Logging.LogStreamImpl;
 

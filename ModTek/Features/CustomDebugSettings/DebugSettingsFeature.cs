@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Linq;
 using BattleTech;
 using ModTek.Features.CustomResources;

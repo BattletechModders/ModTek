@@ -1,4 +1,4 @@
-﻿namespace ModTek.Public;
+namespace ModTek.Public;
 
 public static class FilePaths
 {

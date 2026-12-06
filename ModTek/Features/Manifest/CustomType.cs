@@ -1,4 +1,4 @@
-﻿namespace ModTek.Features.Manifest;
+namespace ModTek.Features.Manifest;
 
 internal enum CustomType
 {

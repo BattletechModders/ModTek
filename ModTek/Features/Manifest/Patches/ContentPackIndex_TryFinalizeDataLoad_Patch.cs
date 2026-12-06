@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using BattleTech.Data;
 using ModTek.Features.Manifest.BTRL;

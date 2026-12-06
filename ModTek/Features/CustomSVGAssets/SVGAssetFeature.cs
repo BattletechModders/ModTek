@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using BattleTech.UI;
 
 namespace ModTek.Features.CustomSVGAssets;

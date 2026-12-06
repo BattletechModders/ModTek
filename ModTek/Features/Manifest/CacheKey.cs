@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using BattleTech;
 using Newtonsoft.Json;
 
@@ -73,7 +73,7 @@ public class CacheKey : IEquatable<CacheKey>
             return false;
         }
 
-        return Equals((CacheKey) obj);
+        return Equals((CacheKey)obj);
     }
 
     public override int GetHashCode()

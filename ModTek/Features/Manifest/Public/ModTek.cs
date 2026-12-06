@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using ModTek.Features.Manifest.Mods;
 
 // ReSharper disable once CheckNamespace

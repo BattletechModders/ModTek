@@ -1,4 +1,4 @@
-﻿using HBS.Logging;
+using HBS.Logging;
 using ModTek.Public;
 using Logger = HarmonyLib.Tools.Logger;
 

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using ModTek.Features.CustomResources;
 
 namespace ModTek.Public;

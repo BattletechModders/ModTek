@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using ModTek.Util;
 using Newtonsoft.Json;
