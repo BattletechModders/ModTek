@@ -22,10 +22,20 @@
         default: 'https://github.com/BattletechModders/ModTek/releases/latest/download/ModTek.zip'
         type: string
       latest-unstable-tag:
-        description: 'How to name the tag used for releases based on the default branch. Set to empty to disable.'
+        description: 'How to name the tag used for released based on the branches master or main. Set to empty to disable.'
         required: false
         default: 'latest'
         type: string
+      artifact-name:
+        description: 'Upload the build output under this artifact name when set.'
+        required: false
+        default: ''
+        type: string
+      publish-release:
+        description: 'Publish from this job; disable when a caller aggregates artifacts.'
+        required: false
+        default: true
+        type: boolean
 permissions:
   contents: write
   packages: read
@@ -40,6 +50,7 @@ jobs:
       MANAGED_DIR: ${{ github.workspace }}/BATTLETECH/BattleTech_Data/Managed
       UCU6_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-UCU6
       UCU7_REFERENCES_DIR: ${{ github.workspace }}/UCU7-Managed
+      UCU7_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-UCU7
       DIST_DIR: ${{ github.workspace }}/dist
     steps:
       - name: Setup dotnet
@@ -68,10 +79,11 @@ jobs:
           dotnet restore "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" \
             --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
           refs="$HOME/.nuget/packages/battletech-ucu7-managedrefs/1.0.1"
-          mkdir -p "$MANAGED_DIR" "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed" "$UCU7_REFERENCES_DIR"
+          mkdir -p "$MANAGED_DIR" "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed" "$UCU7_REFERENCES_DIR" "$UCU7_BATTLETECH_DIR/BattleTech_Data/Managed"
           cp "$refs/references/retail/"*.dll "$MANAGED_DIR/"
           cp "$refs/references/ucu6/"*.dll "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed/"
           cp "$refs/ref/net10.0/"*.dll "$UCU7_REFERENCES_DIR/"
+          cp "$refs/ref/net10.0/"*.dll "$UCU7_BATTLETECH_DIR/BattleTech_Data/Managed/"
           echo "Staged retail, UCU6, and UCU7 managed references (1.0.1)"
           rm -f "$RUNNER_TEMP/NuGet.Config"
       - name: Prepare BATTLETECH/Mods/ModTek
@@ -93,8 +105,16 @@ jobs:
         working-directory: ${{ inputs.checkout-directory }}
         run: ${{ inputs.build-script }}
 
+      - name: Upload build artifact
+        if: inputs.artifact-name != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ env.DIST_DIR }}/*
+          if-no-files-found: error
+
       - name: Release Latest
-        if: inputs.latest-unstable-tag != '' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+        if: inputs.publish-release && inputs.latest-unstable-tag != '' && (  github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' )
         working-directory: ${{ inputs.checkout-directory }}
         env:
           LATEST_UNSTABLE_TAG: ${{ inputs.latest-unstable-tag }}
@@ -113,7 +133,7 @@ jobs:
             --prerelease
 
       - name: Release Tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: inputs.publish-release && startsWith(github.ref, 'refs/tags/v')
         working-directory: ${{ inputs.checkout-directory }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

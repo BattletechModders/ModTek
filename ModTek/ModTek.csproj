@@ -1,6 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\CommonBattleTech.props" />
 
+  <PropertyGroup Condition="'$(ModTekTarget)' == 'ucu7'">
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
   <PropertyGroup>
     <!-- Suppress warnings for fields never assigned to (e.g. json deserialization works via reflection, not direct assignment)  -->
     <NoWarn>$(NoWarn);CS0649</NoWarn>
@@ -46,10 +50,10 @@
       <Private>False</Private>
     </Reference>
     
-    <Reference Include="System.Data">
+    <Reference Include="System.Data" Condition="'$(ModTekTarget)' != 'ucu7'">
       <Private>False</Private>
     </Reference>
-    <Reference Include="System.Xml">
+    <Reference Include="System.Xml" Condition="'$(ModTekTarget)' != 'ucu7'">
       <Private>False</Private>
     </Reference>
     
@@ -76,6 +80,9 @@
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AssetBundleModule">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TypeRegistryModule" Condition="'$(ModTekTarget)' == 'ucu7'">
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
