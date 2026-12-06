@@ -13,10 +13,10 @@
   </Target>
 
   <!-- Unity Mono needs the netstandard facade in its DLL search path without shadowing newer Unity 6+ netstandard.dll -->
-  <Target Name="NetStandardFetch" BeforeTargets="ResolveReferences" Condition="!Exists('$(ModTekMonoLibDir)facades\netstandard.dll')">
+  <Target Name="NetStandardFetch" BeforeTargets="ResolveReferences" Condition="!Exists('$(ModTekMonoLibDir)fallback\netstandard.dll')">
     <DownloadFile
       SourceUrl="https://github.com/BattletechModders/MonoLibs/raw/refs/heads/main/unityjit/Facades/netstandard.dll"
-      DestinationFolder="$(ModTekMonoLibDir)facades\" />
+      DestinationFolder="$(ModTekMonoLibDir)fallback\" />
   </Target>
 
   <ItemGroup>
