@@ -6,6 +6,16 @@ on:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: retail
+            zipname: ModTek.zip
+          - target: ucu6
+            zipname: ModTek-UCU.zip
+          - target: ucu7
+            zipname: ModTek-UCU7.zip
     uses: ./.github/workflows/mod-builder.yml
     permissions:
       contents: write
@@ -13,31 +23,79 @@ jobs:
     with:
       checkout-directory: 'ModTek'
       modtek-download-url: '' # don't download ModTek when ModTek is being built!
+      artifact-name: modtek-${{ matrix.target }}
+      publish-release: false
       build-script: |
         mkdir -p "$DIST_DIR"
-        build_modtek() {
-          btdir="$1"
-          zipname="$2"
-          target="$3"
-          dotnet build --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target"
-          cd "$btdir"
-          rm -fr "BattleTech_Data/"
-          find . -type f -printf "%m:%p\n"
-          # set permissions and also check if files exist (chmod 644)
-          chmod 755 run.sh
-          chmod 644 winhttp.dll libbattlehinge.so libbattlehinge.dylib
-          chmod 644 Mods/ModTek/lib/*.dll Mods/ModTek/lib/mono472/*.dll Mods/ModTek/lib/mono472/fallback/*.dll Mods/ModTek/lib/coreclr10/*.dll
-          7z a -tzip -mx9 "$DIST_DIR/$zipname" -ir!.
-          cd -
-          dotnet clean --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target"
-        }
-        
-        build_modtek "$BATTLETECH_DIR" "ModTek.zip" retail
-        build_modtek "$UCU6_BATTLETECH_DIR" "ModTek-UCU.zip" ucu6
-      release-notes: |
+        case "${{ matrix.target }}" in
+          retail) btdir="$BATTLETECH_DIR" ;;
+          ucu6) btdir="$UCU6_BATTLETECH_DIR" ;;
+          ucu7) btdir="$UCU7_BATTLETECH_DIR" ;;
+          *) echo "Unknown target: ${{ matrix.target }}" >&2; exit 1 ;;
+        esac
+        dotnet build --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="${{ matrix.target }}"
+        cd "$btdir"
+        rm -fr "BattleTech_Data/"
+        find . -type f -printf "%m:%p\n"
+        # set permissions and also check if files exist (chmod 644)
+        chmod 755 run.sh
+        chmod 644 winhttp.dll libbattlehinge.so libbattlehinge.dylib
+        chmod 644 Mods/ModTek/lib/*.dll Mods/ModTek/lib/mono472/*.dll Mods/ModTek/lib/mono472/fallback/*.dll Mods/ModTek/lib/coreclr10/*.dll
+        7z a -tzip -mx9 "$DIST_DIR/${{ matrix.zipname }}" -ir!.
+        cd -
+        dotnet clean --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="${{ matrix.target }}"
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    env:
+      DIST_DIR: ${{ github.workspace }}/dist
+      LATEST_UNSTABLE_TAG: latest
+      RELEASE_NOTES: |
         > **Note**
         > **ModTekInjector.exe was replaced by [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge)**.
         > Injectors must not be run manually, that is now done by the `ModTekPreloader` automatically during the games startup.
-        
-        ModTek.zip targets retail; ModTek-UCU.zip is built with UCU Unity 6 references. Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
+
+        `ModTek.zip` targets retail; `ModTek-UCU.zip` targets UCU Unity 6; `ModTek-UCU7.zip` targets UCU Unity 7. Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
         See [Changes](https://github.com/BattletechModders/ModTek/blob/master/CHANGES.md) and [Readme](https://github.com/BattletechModders/ModTek/blob/master/README.md).
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Download build artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: modtek-*
+          path: ${{ env.DIST_DIR }}
+          merge-multiple: true
+      - name: Release Latest
+        if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "$LATEST_UNSTABLE_TAG" --cleanup-tag || true
+          git tag -d "$LATEST_UNSTABLE_TAG" || true
+          git push --delete origin refs/tags/"$LATEST_UNSTABLE_TAG" || true
+          git tag "$LATEST_UNSTABLE_TAG"
+          git push --force origin refs/tags/"$LATEST_UNSTABLE_TAG"
+          sleep 15
+          gh release create "$LATEST_UNSTABLE_TAG" "$DIST_DIR"/* \
+            --generate-notes \
+            --title "Latest (unstable)" \
+            --verify-tag \
+            --prerelease
+      - name: Release Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete "$GITHUB_REF_NAME" || true
+          gh release create "$GITHUB_REF_NAME" "$DIST_DIR"/* \
+            --generate-notes \
+            ${RELEASE_NOTES:+ --notes "$RELEASE_NOTES"} \
+            --verify-tag \
+            --latest
