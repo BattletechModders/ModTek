@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using ModTek.Common;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 using Mono.Cecil;
@@ -14,9 +15,13 @@ class AssemblyCache : IAssemblyResolver
     private readonly Dictionary<string, AssemblyBag> _assemblies = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AssemblyCandidate> _assemblyCandidates;
 
-    internal AssemblyCache(string platformLibDirectory, IReadOnlyCollection<string> alreadyLoadedAssemblies)
+    internal AssemblyCache(AssemblyDirectoryLayout directoryLayout, IReadOnlyCollection<string> alreadyLoadedAssemblies)
     {
-        _assemblyCandidates = GatherAssemblyCandidates(platformLibDirectory, alreadyLoadedAssemblies);
+        if (directoryLayout == null)
+        {
+            throw new ArgumentNullException(nameof(directoryLayout));
+        }
+        _assemblyCandidates = GatherAssemblyCandidates(directoryLayout, alreadyLoadedAssemblies);
     }
 
     public AssemblyDefinition Resolve(AssemblyNameReference name)
@@ -55,7 +60,7 @@ class AssemblyCache : IAssemblyResolver
     }
 
     private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(
-        string platformLibDirectory,
+        AssemblyDirectoryLayout directoryLayout,
         IReadOnlyCollection<string> alreadyLoadedAssemblies
     )
     {
@@ -63,16 +68,16 @@ class AssemblyCache : IAssemblyResolver
         // Assemblies already loaded in the host runtime before injectors run (captured from the root AppDomain on Mono
         // before entering ModTekInjectorsDomain) cannot be replaced by saving modified copies later.
         var loaded = new HashSet<string>(alreadyLoadedAssemblies ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-        foreach (var searchDirectory in AssemblySearchPolicy.GetSearchDirectories(platformLibDirectory))
+        foreach (var searchDirectory in directoryLayout.SearchDirectories)
         {
             if (!Directory.Exists(searchDirectory))
             {
                 continue;
             }
-            var isReadOnlyDirectory = AssemblySearchPolicy.IsReadOnlyDirectory(searchDirectory, platformLibDirectory);
+            var isReadOnlyDirectory = directoryLayout.IsReadOnlyDirectory(searchDirectory);
             foreach (var file in Directory.GetFiles(searchDirectory, "*.dll"))
             {
-                var name = AssemblySearchPolicy.NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
+                var name = AssemblyDirectoryLayout.NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
                 if (candidates.ContainsKey(name))
                 {
                     continue;

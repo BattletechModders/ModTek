@@ -57,8 +57,12 @@ public class ModTekInjectorsRunner : Task
     {
         var executingAssembly = Assembly.GetExecutingAssembly();
         var applicationDirectory = Path.GetDirectoryName(executingAssembly.Location)!;
-        var platformSubdir = Environment.Version.Major >= 5 ? "coreclr10" : "mono472";
+        var isCoreClr = Environment.Version.Major >= 5;
+        var platformSubdir = isCoreClr ? "coreclr10" : "mono472";
         var platformDirectory = Path.Combine(applicationDirectory, platformSubdir);
+        var directoryLayout = isCoreClr
+            ? AssemblyDirectoryLayout.ForCoreClr10(platformDirectory)
+            : AssemblyDirectoryLayout.ForMono472(platformDirectory);
 
         // works on .NET 10 (transparently uses AssemblyLoadContext) and .NET Framework 4.7.2
         var currentDomain = AppDomain.CurrentDomain;
@@ -103,7 +107,7 @@ public class ModTekInjectorsRunner : Task
             return null;
         };
 
-        Runner.Run(new MsBuildInjectorAssemblyLoader(platformDirectory));
+        Runner.Run(new MsBuildInjectorAssemblyLoader(directoryLayout));
 
         var referencePathsToAdd = new List<ITaskItem>();
         var referencePathsToDelete = new List<ITaskItem>();
@@ -125,9 +129,9 @@ public class ModTekInjectorsRunner : Task
         ReferencePathsToAdd = referencePathsToAdd.ToArray();
     }
 
-    private sealed class MsBuildInjectorAssemblyLoader(string platformLibDirectory) : IInjectorAssemblyLoader
+    private sealed class MsBuildInjectorAssemblyLoader(AssemblyDirectoryLayout directoryLayout) : IInjectorAssemblyLoader
     {
-        public string PlatformLibDirectory { get; } = platformLibDirectory;
+        public AssemblyDirectoryLayout DirectoryLayout { get; } = directoryLayout;
 
         public IReadOnlyCollection<string> AlreadyLoadedAssemblies => AppDomain.CurrentDomain.GetAssemblies()
             .Select(a => a.GetName().Name)

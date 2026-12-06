@@ -5,7 +5,7 @@ namespace ModTek.Common;
 
 internal interface IInjectorAssemblyLoader
 {
-    string PlatformLibDirectory { get; }
+    AssemblyDirectoryLayout DirectoryLayout { get; }
 
     IReadOnlyCollection<string> AlreadyLoadedAssemblies { get; }
 

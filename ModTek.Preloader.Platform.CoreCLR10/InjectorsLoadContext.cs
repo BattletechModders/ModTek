@@ -22,9 +22,10 @@ internal sealed class InjectorsLoadContext : AssemblyLoadContext, IInjectorAssem
     {
         _coreClrLibDirectory = coreClrLibDirectory;
         _libDirectory = libDirectory;
+        DirectoryLayout = AssemblyDirectoryLayout.ForCoreClr10(coreClrLibDirectory);
     }
 
-    public string PlatformLibDirectory => _coreClrLibDirectory;
+    public AssemblyDirectoryLayout DirectoryLayout { get; }
 
     public IReadOnlyCollection<string> AlreadyLoadedAssemblies => AppDomain.CurrentDomain.GetAssemblies()
         .Select(a => a.GetName().Name)

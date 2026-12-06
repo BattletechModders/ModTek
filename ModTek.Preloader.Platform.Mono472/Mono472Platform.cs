@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using ModTek.Common;
 using ModTek.Common.Utils;
 using ModTek.Preloader.Harmony12X;
 
@@ -19,10 +20,11 @@ internal class Mono472Platform : IPreloaderPlatform
     {
         _mono472Directory = mono472Directory;
         _libDirectory = libDirectory;
+        DirectoryLayout = AssemblyDirectoryLayout.ForMono472(mono472Directory);
         AssemblyUtils.ActualLocationProvider = a => a.CodeBase;
     }
 
-    public string PlatformLibDirectory => _mono472Directory;
+    public AssemblyDirectoryLayout DirectoryLayout { get; }
 
     public bool EnforcesAccessChecks => false;
 

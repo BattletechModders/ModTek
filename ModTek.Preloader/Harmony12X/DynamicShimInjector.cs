@@ -33,7 +33,7 @@ internal class DynamicShimInjector
         foreach (var harmonyVersion in HarmonyVersion.SupportedVersions)
         {
             // prefer the runtime-specific variant when there is one (0Harmony); the Harmony 1.x shims only exist in lib
-            var platformFile = Path.Combine(platform.PlatformLibDirectory, $"{harmonyVersion.Name}.dll");
+            var platformFile = Path.Combine(platform.DirectoryLayout.PlatformLibDirectory, $"{harmonyVersion.Name}.dll");
             var file = File.Exists(platformFile)
                 ? platformFile
                 : Path.Combine(Paths.ModTekLibDirectory, $"{harmonyVersion.Name}.dll");

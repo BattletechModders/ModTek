@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
+using ModTek.Common;
 using ModTek.Common.Utils;
 using ModTek.Preloader.Harmony12X;
 
@@ -21,10 +22,11 @@ internal class CoreClrPlatform : IPreloaderPlatform
         _assemblyResolver = assemblyResolver;
         _coreClrLibDirectory = coreClrLibDirectory;
         _libDirectory = libDirectory;
+        DirectoryLayout = AssemblyDirectoryLayout.ForCoreClr10(coreClrLibDirectory);
         AssemblyUtils.ActualLocationProvider = ShimInjectorPatches.GetUnpatchedLocation;
     }
 
-    public string PlatformLibDirectory => _coreClrLibDirectory;
+    public AssemblyDirectoryLayout DirectoryLayout { get; }
 
     public bool EnforcesAccessChecks => true;
 

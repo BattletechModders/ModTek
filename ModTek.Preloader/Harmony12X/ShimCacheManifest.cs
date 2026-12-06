@@ -23,7 +23,7 @@ internal class ShimCacheManifest
         _injector = injector;
         // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo and CoreCLR
         // metadata rewrites (32BITREQUIRED / <Module>-nested types)
-        manifestHeader = "shim-v3 " + InjectionCacheManifest.GetActualManifestContent(_platform.PlatformLibDirectory);
+        manifestHeader = "shim-v3 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
         Load();
     }
 
@@ -118,7 +118,7 @@ internal class ShimCacheManifest
     private string PatchAndSave(string originalPath)
     {
         // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
-        using var resolver = AssemblySearchPolicy.CreateReadOnlyResolver(_platform.PlatformLibDirectory);
+        using var resolver = _platform.DirectoryLayout.CreateReadOnlyResolver();
         // writing can resolve a referenced type (an enum-typed parameter default, for one), and a mod may reference
         // another mod: fall back to the DLLs in the folders of the assemblies loaded so far (dependencies load first)
         resolver.ResolveFailure += (_, reference) =>
