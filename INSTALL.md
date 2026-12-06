@@ -24,7 +24,7 @@ On game startup, ModTek decorates the version number found in the bottom left co
 
 ## Linux
 
-The Modtek zip also contains the BattleHinge script `run.sh` and the hooking libraries (`libbattlehinge.so` / `libbattlehinge.dylib`) to run the game with.
+The ModTek zip also contains the BattleHinge script `run.sh` to run the game with.
 
 ### Steam on Linux
 

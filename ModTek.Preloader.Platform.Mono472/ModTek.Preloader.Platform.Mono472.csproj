@@ -2,6 +2,7 @@
   <Import Project="..\CommonBattleTech.props" />
 
   <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
     <RootNamespace>ModTek.Preloader</RootNamespace>
   </PropertyGroup>
 

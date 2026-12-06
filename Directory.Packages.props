@@ -9,9 +9,6 @@
     <PackageVersion Include="GitVersion.MsBuild" Version="7.0.1" />
     <PackageVersion Include="PolySharp" Version="1.17.1" />
     <PackageVersion Include="HarmonyX" Version="2.16.1" />
-    <!-- UCU ships Newtonsoft.Json 13.0.2 (Unity package com.unity.nuget.newtonsoft-json) on both Unity 6 and Unity 7 -->
-    <PackageVersion Include="Newtonsoft.Json" Version="10.0.3" Condition="'$(ModTekTarget)' == 'retail'" />
-    <PackageVersion Include="Newtonsoft.Json" Version="13.0.2" Condition="'$(ModTekTarget)' != 'retail'" />
     <PackageVersion Include="MonoMod.RuntimeDetour" Version="25.3.6" /> <!-- patch RuntimeDetour to a newer version than HarmonyX provides -->
   </ItemGroup>
 </Project>

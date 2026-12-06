@@ -3,7 +3,8 @@
   <Import Project=".\CommonBase.props" />
 
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework Condition="'$(ModTekTarget)' != 'ucu7'">net472</TargetFramework>
+    <TargetFramework Condition="'$(ModTekTarget)' == 'ucu7'">net10.0</TargetFramework>
     <DefineConstants Condition="'$(ModTekTarget)' == 'retail'">$(DefineConstants);MODTEK_RETAIL</DefineConstants>
     <DefineConstants Condition="'$(ModTekTarget)' == 'ucu6' Or '$(ModTekTarget)' == 'ucu7'">$(DefineConstants);MODTEK_UCU6</DefineConstants>
   </PropertyGroup>

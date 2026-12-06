@@ -1,10 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\CommonBattleTech.props" />
 
-  <PropertyGroup Condition="'$(ModTekTarget)' == 'ucu7'">
-    <TargetFramework>net10.0</TargetFramework>
-  </PropertyGroup>
-
   <PropertyGroup>
     <!-- Suppress warnings for fields never assigned to (e.g. json deserialization works via reflection, not direct assignment)  -->
     <NoWarn>$(NoWarn);CS0649</NoWarn>
@@ -66,12 +62,9 @@
     <Reference Include="Mono.Data.Sqlite">
       <Private>False</Private>
     </Reference>
-    <!-- Built against the game's Newtonsoft.Json 13 (UCU), not retail's 10.0.3: ModTek's JSON merges call JsonPath
-         internals whose signatures changed in 13. The game provides the assembly at runtime. -->
-    <PackageReference Include="Newtonsoft.Json">
-      <PrivateAssets>All</PrivateAssets>
-      <ExcludeAssets>runtime</ExcludeAssets>
-    </PackageReference>
+    <Reference Include="Newtonsoft.Json">
+      <Private>False</Private>
+    </Reference>
     
     <Reference Include="Unity.TextMeshPro">
       <Private>False</Private>
