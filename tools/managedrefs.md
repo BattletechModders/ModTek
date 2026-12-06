@@ -1,18 +1,22 @@
 # Private managed reference packages
 
-CI pins `battletech-retail-managedrefs`, `battletech-ucu6-managedrefs`, and
-`battletech-ucu7-managedrefs` at `1.0.0`. These packages contain compile inputs,
-not runtime dependencies. Retail and Unity 6 use `ref/net472`; Unity 7 uses
-`ref/net10.0`. Each package records the SHA-256 of every input assembly in
-`ManagedFiles.sha256.tsv`. The initial versions were made from the retail,
-UCU Unity 6, and UCU Unity 7 installations respectively on 2026-12-06.
+CI pins the existing private `battletech-ucu7-managedrefs` package at `1.0.1`.
+It contains three compile-only reference sets: Unity 7 under `ref/net10.0`,
+retail under `references/retail`, and UCU Unity 6 under `references/ucu6`.
+It records each input's SHA-256 in `ManagedFiles.sha256.tsv`. The initial
+sets came from the three local game installations on 2026-12-06. Separate
+`battletech-retail-managedrefs` and `battletech-ucu6-managedrefs` packages were
+also published at `1.0.0`, but the existing Unity 7 package's Actions grant is
+used by CI.
 
-To create a new version, run `python tools/managedrefs.py PROFILE MANAGED_DIR
-VERSION OUTPUT.nupkg`, where PROFILE is `retail`, `ucu6`, or `ucu7`. Publish
-the resulting package to the organization's private GitHub NuGet feed using
-an authorized package token. Do not commit packages or tokens. Link the package
-to the private BTUCU-Internal repository, grant the ModTek repository Actions
-read access, and pin the chosen version in `mod-builder.yml`.
+To make a bundle, run `python tools/managedrefs.py bundle UCU7_MANAGED VERSION
+OUTPUT.nupkg --retail-managed RETAIL_MANAGED --ucu6-managed UCU6_MANAGED`.
+Publish the new version to the organization's private GitHub NuGet feed using
+an authorized package token, then update the CI pin. Individual profile packages
+can be built with `python tools/managedrefs.py PROFILE MANAGED VERSION OUTPUT`,
+where PROFILE is `retail`, `ucu6`, or `ucu7`. Never commit packages or tokens.
+The package stays associated with the private BTUCU-Internal repository; the
+ModTek Actions access is configured separately.
 
 The solution's game-facing assembly targets net472: CI builds retail and UCU
 variants against their corresponding references. It restores the Unity 7
