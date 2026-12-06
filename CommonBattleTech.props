@@ -3,13 +3,15 @@
   <Import Project=".\CommonBase.props" />
 
   <PropertyGroup>
-    <TargetFramework Condition="'$(ModTekTarget)' != 'ucu7'">net472</TargetFramework>
-    <TargetFramework Condition="'$(ModTekTarget)' == 'ucu7'">net10.0</TargetFramework>
-    <DefineConstants Condition="'$(ModTekTarget)' == 'retail'">$(DefineConstants);MODTEK_RETAIL</DefineConstants>
-    <DefineConstants Condition="'$(ModTekTarget)' == 'ucu6' Or '$(ModTekTarget)' == 'ucu7'">$(DefineConstants);MODTEK_UCU6</DefineConstants>
+    <ModTekTarget Condition="'$(ModTekTarget)' == ''">u2018</ModTekTarget>
+    <TargetFramework Condition="'$(ModTekTarget)' != 'u7'">net472</TargetFramework>
+    <TargetFramework Condition="'$(ModTekTarget)' == 'u7'">net10.0</TargetFramework>
+    <DefineConstants Condition="'$(ModTekTarget)' == 'u2018'">$(DefineConstants);MODTEK_UNITY2018</DefineConstants>
+    <DefineConstants Condition="'$(ModTekTarget)' == 'u6'">$(DefineConstants);MODTEK_UNITY6</DefineConstants>
+    <DefineConstants Condition="'$(ModTekTarget)' == 'u7'">$(DefineConstants);MODTEK_UNITY7</DefineConstants>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(ModTekTarget)' != 'ucu7'">
+  <PropertyGroup Condition="'$(ModTekTarget)' != 'u7'">
     <AssemblySearchPaths>
       {HintPathFromItem};
       $(BattleTechGameDir)\BattleTech_Data\Managed
@@ -18,7 +20,7 @@
   </PropertyGroup>
 
   <!-- Unity 7 runs on .NET 10 CoreCLR, whose targeting pack matches the runtime BCL. -->
-  <PropertyGroup Condition="'$(ModTekTarget)' == 'ucu7'">
+  <PropertyGroup Condition="'$(ModTekTarget)' == 'u7'">
     <AssemblySearchPaths>
       {HintPathFromItem};
       {RawFileName};
@@ -37,7 +39,7 @@
   </ItemGroup>
 
   <!-- DisableImplicitFrameworkReferences -->
-  <ItemGroup Condition="'$(ModTekTarget)' != 'ucu7'">
+  <ItemGroup Condition="'$(ModTekTarget)' != 'u7'">
     <Reference Include="mscorlib">
       <Private>False</Private>
     </Reference>

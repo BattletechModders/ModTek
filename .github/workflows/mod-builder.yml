@@ -60,9 +60,9 @@ jobs:
       BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH
       MODS_DIR: ${{ github.workspace }}/BATTLETECH/Mods # only there to make it clear its Mods not mods
       MANAGED_DIR: ${{ github.workspace }}/BATTLETECH/BattleTech_Data/Managed
-      UCU6_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-UCU6
-      UCU7_REFERENCES_DIR: ${{ github.workspace }}/UCU7-Managed
-      UCU7_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-UCU7
+      U6_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-U6
+      U7_REFERENCES_DIR: ${{ github.workspace }}/U7-Managed
+      U7_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-U7
       DIST_DIR: ${{ github.workspace }}/dist
     steps:
       - name: Setup dotnet
@@ -102,12 +102,12 @@ jobs:
           dotnet restore "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" \
             --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
           refs="$HOME/.nuget/packages/battletech-ucu7-managedrefs/1.0.2"
-          mkdir -p "$MANAGED_DIR" "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed" "$UCU7_REFERENCES_DIR" "$UCU7_BATTLETECH_DIR/BattleTech_Data/Managed"
+          mkdir -p "$MANAGED_DIR" "$U6_BATTLETECH_DIR/BattleTech_Data/Managed" "$U7_REFERENCES_DIR" "$U7_BATTLETECH_DIR/BattleTech_Data/Managed"
           cp "$refs/references/retail/"*.dll "$MANAGED_DIR/"
-          cp "$refs/references/ucu6/"*.dll "$UCU6_BATTLETECH_DIR/BattleTech_Data/Managed/"
-          cp "$refs/ref/net10.0/"*.dll "$UCU7_REFERENCES_DIR/"
-          cp "$refs/ref/net10.0/"*.dll "$UCU7_BATTLETECH_DIR/BattleTech_Data/Managed/"
-          echo "Staged retail, UCU6, and UCU7 managed references (1.0.2)"
+          cp "$refs/references/ucu6/"*.dll "$U6_BATTLETECH_DIR/BattleTech_Data/Managed/"
+          cp "$refs/ref/net10.0/"*.dll "$U7_REFERENCES_DIR/"
+          cp "$refs/ref/net10.0/"*.dll "$U7_BATTLETECH_DIR/BattleTech_Data/Managed/"
+          echo "Staged u2018, u6, and u7 managed references (1.0.2)"
           rm -f "$RUNNER_TEMP/NuGet.Config"
       - name: Prepare BATTLETECH/Mods/ModTek
         if: inputs.modtek-download-url != ''

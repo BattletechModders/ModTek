@@ -46,10 +46,10 @@
       <Private>False</Private>
     </Reference>
     
-    <Reference Include="System.Data" Condition="'$(ModTekTarget)' != 'ucu7'">
+    <Reference Include="System.Data" Condition="'$(ModTekTarget)' != 'u7'">
       <Private>False</Private>
     </Reference>
-    <Reference Include="System.Xml" Condition="'$(ModTekTarget)' != 'ucu7'">
+    <Reference Include="System.Xml" Condition="'$(ModTekTarget)' != 'u7'">
       <Private>False</Private>
     </Reference>
     
@@ -75,7 +75,7 @@
     <Reference Include="UnityEngine.AssetBundleModule">
       <Private>False</Private>
     </Reference>
-    <Reference Include="UnityEngine.TypeRegistryModule" Condition="'$(ModTekTarget)' == 'ucu7'">
+    <Reference Include="UnityEngine.TypeRegistryModule" Condition="'$(ModTekTarget)' == 'u7'">
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">

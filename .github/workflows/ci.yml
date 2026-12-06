@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ github.repository_owner == 'BATTLETECH-Unofficial-Community-Update' && fromJson('[{"target":"retail","zipname":"ModTek.zip"},{"target":"ucu6","zipname":"ModTek-UCU.zip"},{"target":"ucu7","zipname":"ModTek-UCU7.zip"}]') || fromJson('[{"target":"retail","zipname":"ModTek.zip"}]') }}
+        include: ${{ github.repository_owner == 'BATTLETECH-Unofficial-Community-Update' && fromJson('[{"target":"u2018","zipname":"ModTek.zip"},{"target":"u6","zipname":"ModTek-Unity6.zip"},{"target":"u7","zipname":"ModTek-Unity7.zip"}]') || fromJson('[{"target":"u2018","zipname":"ModTek.zip"}]') }}
     uses: ./.github/workflows/mod-builder.yml
     permissions:
       contents: write
@@ -24,13 +24,13 @@ jobs:
       build-script: |
         mkdir -p "$DIST_DIR"
         case "${{ matrix.target }}" in
-          retail) btdir="$BATTLETECH_DIR" ;;
-          ucu6) btdir="$UCU6_BATTLETECH_DIR" ;;
-          ucu7) btdir="$UCU7_BATTLETECH_DIR" ;;
+          u2018) btdir="$BATTLETECH_DIR" ;;
+          u6) btdir="$U6_BATTLETECH_DIR" ;;
+          u7) btdir="$U7_BATTLETECH_DIR" ;;
           *) echo "Unknown target: ${{ matrix.target }}" >&2; exit 1 ;;
         esac
-        if [ "${{ matrix.target }}" = "ucu7" ]; then
-          # Skip net472-only examples/ModTemplate on ucu7 (uses Managed\Mono BCL).
+        if [ "${{ matrix.target }}" = "u7" ]; then
+          # Skip net472-only examples/ModTemplate on u7 (uses Managed\Mono BCL).
           for proj in \
             ModTek.Preloader.Platform.CoreCLR10/ModTek.Preloader.Platform.CoreCLR10.csproj \
             ModTek.Preloader.Platform.Mono472/ModTek.Preloader.Platform.Mono472.csproj \
@@ -52,7 +52,7 @@ jobs:
         chmod 644 Mods/ModTek/lib/*.dll Mods/ModTek/lib/mono472/*.dll Mods/ModTek/lib/mono472/fallback/*.dll Mods/ModTek/lib/coreclr10/*.dll
         7z a -tzip -mx9 "$DIST_DIR/${{ matrix.zipname }}" -ir!.
         cd -
-        if [ "${{ matrix.target }}" = "ucu7" ]; then
+        if [ "${{ matrix.target }}" = "u7" ]; then
           for proj in \
             ModTek.Preloader.Platform.CoreCLR10/ModTek.Preloader.Platform.CoreCLR10.csproj \
             ModTek.Preloader.Platform.Mono472/ModTek.Preloader.Platform.Mono472.csproj \
@@ -80,7 +80,7 @@ jobs:
         > **ModTekInjector.exe was replaced by [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge)**.
         > Injectors must not be run manually, that is now done by the `ModTekPreloader` automatically during the games startup.
 
-        `ModTek.zip` targets retail; `ModTek-UCU.zip` targets UCU Unity 6; `ModTek-UCU7.zip` targets UCU Unity 7. Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
+        `ModTek.zip` targets retail (Unity 2018); `ModTek-Unity6.zip` targets Unity 6 (UCU); `ModTek-Unity7.zip` targets Unity 7 (UCU). Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
         See [Changes](https://github.com/BattletechModders/ModTek/blob/master/CHANGES.md) and [Readme](https://github.com/BattletechModders/ModTek/blob/master/README.md).
     steps:
       - name: Checkout
