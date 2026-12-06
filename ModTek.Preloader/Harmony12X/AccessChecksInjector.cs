@@ -7,12 +7,8 @@ using ModTek.Preloader.Loader;
 
 namespace ModTek.Preloader.Harmony12X;
 
-// Mono skips member access checks for code built against a publicized Assembly-CSharp; CoreCLR enforces them and
-// throws MethodAccessException / FieldAccessException / TypeAccessException at the mod's first non-public access.
-// CoreCLR honours [assembly: IgnoresAccessChecksTo("<name>")], matched by the attribute's full name in whichever
-// assembly defines it, so the shim step defines that attribute inside the mod assembly (as Krafs.Publicizer's
-// IgnoresAccessChecksTo strategy does) and names every non-BCL assembly the mod references: game, ModTek and other
-// mods alike. The game assembly itself is left untouched.
+// Mimics Krafs.Publicizer's IgnoresAccessChecksTo at load time for CoreCLR, which enforces visibility
+// checks that Mono skips for mods compiled against publicized game/mod assemblies.
 internal static class AccessChecksInjector
 {
     private const string AttributeNamespace = "System.Runtime.CompilerServices";
