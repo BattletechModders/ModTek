@@ -24,24 +24,19 @@ on:
         default: 'https://github.com/BattletechModders/ModTek/releases/latest/download/ModTek.zip'
         type: string
       latest-unstable-tag:
-        description: 'How to name the tag used for released based on the branches master or main. Set to empty to disable.'
+        description: 'How to name the tag used for releases based on the default branch. Set to empty to disable.'
         required: false
         default: 'latest'
         type: string
-      artifact-name:
-        description: 'Upload the build output under this artifact name when set.'
+      managed-refs-feed-url:
+        description: 'Optional NuGet feed URL supplying managed references instead of MANAGED_ARCHIVE_URL.'
         required: false
         default: ''
         type: string
-      publish-release:
-        description: 'Publish from this job; disable when a caller aggregates artifacts.'
+      managed-refs-package:
+        description: 'NuGet package spec (<name>@<version>) to restore from managed-refs-feed-url.'
         required: false
-        default: true
-        type: boolean
-      managed-refs-source:
-        description: 'How to populate BattleTech_Data/Managed: archive (MANAGED_ARCHIVE_URL/PW, default for downstream mods) or btucu-package (private UCU NuGet bundle).'
-        required: false
-        default: 'archive'
+        default: ''
         type: string
     secrets:
       MANAGED_ARCHIVE_PW:
@@ -61,7 +56,6 @@ jobs:
       MODS_DIR: ${{ github.workspace }}/BATTLETECH/Mods # only there to make it clear its Mods not mods
       MANAGED_DIR: ${{ github.workspace }}/BATTLETECH/BattleTech_Data/Managed
       U6_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-U6
-      U7_REFERENCES_DIR: ${{ github.workspace }}/U7-Managed
       U7_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-U7
       DIST_DIR: ${{ github.workspace }}/dist
     steps:
@@ -70,7 +64,7 @@ jobs:
         with:
           dotnet-version: 11
       - name: Prepare BATTLETECH/BattleTech_Data/Managed
-        if: inputs.managed-refs-source == 'archive'
+        if: inputs.managed-refs-feed-url == ''
         env:
           MANAGED_ARCHIVE_URL: ${{ secrets.MANAGED_ARCHIVE_URL }}
           MANAGED_ARCHIVE_PW: ${{ secrets.MANAGED_ARCHIVE_PW }}
@@ -79,35 +73,49 @@ jobs:
           mkdir -p "$MANAGED_DIR"
           7z e -p"$MANAGED_ARCHIVE_PW" -o"$MANAGED_DIR" Managed.7z
           rm Managed.7z
-      - name: Prepare pinned managed references from GitHub Packages
-        if: inputs.managed-refs-source == 'btucu-package'
+      - name: Prepare pinned managed references from NuGet feed
+        if: inputs.managed-refs-feed-url != '' && inputs.managed-refs-package != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MANAGED_REFS_FEED_URL: ${{ inputs.managed-refs-feed-url }}
+          MANAGED_REFS_PACKAGE: ${{ inputs.managed-refs-package }}
         run: |
-          cat > "$RUNNER_TEMP/NuGet.Config" <<'EOF'
+          pkg_name="${MANAGED_REFS_PACKAGE%@*}"
+          pkg_ver="${MANAGED_REFS_PACKAGE#*@}"
+          if [ -z "$pkg_name" ] || [ -z "$pkg_ver" ] || [ "$pkg_name" = "$MANAGED_REFS_PACKAGE" ]; then
+            echo "managed-refs-package must be formatted as <name>@<version> (got '$MANAGED_REFS_PACKAGE')" >&2
+            exit 1
+          fi
+          pkg_id="$(printf '%s' "$pkg_name" | tr '[:upper:]' '[:lower:]')"
+          cat > "$RUNNER_TEMP/NuGet.Config" <<EOF
           <?xml version="1.0" encoding="utf-8"?>
           <configuration><packageSources><clear />
             <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-            <add key="btucu" value="https://nuget.pkg.github.com/BATTLETECH-Unofficial-Community-Update/index.json" />
+            <add key="feed" value="${MANAGED_REFS_FEED_URL}" />
           </packageSources></configuration>
           EOF
-          export NuGetPackageSourceCredentials_btucu="Username=${GITHUB_ACTOR};Password=${GITHUB_TOKEN}"
+          export NuGetPackageSourceCredentials_feed="Username=${GITHUB_ACTOR};Password=${GITHUB_TOKEN}"
           mkdir -p "$RUNNER_TEMP/managedrefs"
-          cat > "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" <<'EOF'
+          cat > "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" <<EOF
           <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>
           <TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>
-          <PackageReference Include="battletech-ucu7-managedrefs" Version="1.0.2" />
+          <PackageReference Include="${pkg_name}" Version="${pkg_ver}" />
           </ItemGroup></Project>
           EOF
           dotnet restore "$RUNNER_TEMP/managedrefs/ManagedRefs.csproj" \
             --configfile "$RUNNER_TEMP/NuGet.Config" --verbosity minimal
-          refs="$HOME/.nuget/packages/battletech-ucu7-managedrefs/1.0.2"
-          mkdir -p "$MANAGED_DIR" "$U6_BATTLETECH_DIR/BattleTech_Data/Managed" "$U7_REFERENCES_DIR" "$U7_BATTLETECH_DIR/BattleTech_Data/Managed"
+          refs="$HOME/.nuget/packages/${pkg_id}/${pkg_ver}"
+          mkdir -p "$MANAGED_DIR"
           cp "$refs/references/retail/"*.dll "$MANAGED_DIR/"
-          cp "$refs/references/ucu6/"*.dll "$U6_BATTLETECH_DIR/BattleTech_Data/Managed/"
-          cp "$refs/ref/net10.0/"*.dll "$U7_REFERENCES_DIR/"
-          cp "$refs/ref/net10.0/"*.dll "$U7_BATTLETECH_DIR/BattleTech_Data/Managed/"
-          echo "Staged u2018, u6, and u7 managed references (1.0.2)"
+          if [ -d "$refs/references/ucu6" ]; then
+            mkdir -p "$U6_BATTLETECH_DIR/BattleTech_Data/Managed"
+            cp "$refs/references/ucu6/"*.dll "$U6_BATTLETECH_DIR/BattleTech_Data/Managed/"
+          fi
+          if [ -d "$refs/ref/net10.0" ]; then
+            mkdir -p "$U7_BATTLETECH_DIR/BattleTech_Data/Managed"
+            cp "$refs/ref/net10.0/"*.dll "$U7_BATTLETECH_DIR/BattleTech_Data/Managed/"
+          fi
+          echo "Staged managed references from ${pkg_name}@${pkg_ver}"
           rm -f "$RUNNER_TEMP/NuGet.Config"
       - name: Prepare BATTLETECH/Mods/ModTek
         if: inputs.modtek-download-url != ''
@@ -128,16 +136,8 @@ jobs:
         working-directory: ${{ inputs.checkout-directory }}
         run: ${{ inputs.build-script }}
 
-      - name: Upload build artifact
-        if: inputs.artifact-name != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ inputs.artifact-name }}
-          path: ${{ env.DIST_DIR }}/*
-          if-no-files-found: error
-
       - name: Release Latest
-        if: inputs.publish-release && inputs.latest-unstable-tag != '' && (  github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' )
+        if: inputs.latest-unstable-tag != '' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
         working-directory: ${{ inputs.checkout-directory }}
         env:
           LATEST_UNSTABLE_TAG: ${{ inputs.latest-unstable-tag }}
@@ -156,7 +156,7 @@ jobs:
             --prerelease
 
       - name: Release Tag
-        if: inputs.publish-release && startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v')
         working-directory: ${{ inputs.checkout-directory }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
