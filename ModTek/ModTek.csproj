@@ -11,10 +11,6 @@
     <Copy SourceFiles="@(Asset)" DestinationFolder="$(BattleTechGameDir)\Mods\ModTek\" />
   </Target>
 
-  <PropertyGroup>
-    <!-- avoids IgnoresAccessChecksToAttribute warnings -->
-    <PublicizerRuntimeStrategies>Unsafe</PublicizerRuntimeStrategies>
-  </PropertyGroup>
   <ItemGroup>
     <!-- Allows to access internal and private members without Harmony Traverse, do not use if inheriting from classes made public -->
     <PackageReference Include="Krafs.Publicizer" />
@@ -44,14 +40,14 @@
     <Reference Include="Assembly-CSharp-firstpass">
       <Private>False</Private>
     </Reference>
-    
+
     <Reference Include="System.Data">
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml">
       <Private>False</Private>
     </Reference>
-    
+
     <Reference Include="Dapper.Unity">
       <Private>False</Private>
     </Reference>
@@ -64,7 +60,7 @@
     <Reference Include="Newtonsoft.Json">
       <Private>False</Private>
     </Reference>
-    
+
     <Reference Include="Unity.TextMeshPro">
       <Private>False</Private>
     </Reference>
