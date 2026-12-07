@@ -35,6 +35,28 @@ public class SoundBankDef
         }
     }
 
+    // Wwise keys a bank loaded from memory by that memory's address: UnloadBank with a null pointer
+    // (what LoadedAudioBank.UnloadBank passes) finds no bank, so the bank and its playing voices stay
+    // loaded. The array is released only after Wwise has let go of it.
+    internal AKRESULT UnloadFromWwise(uint id)
+    {
+        var result = AKRESULT.AK_Success;
+        if (loaded && _gcHandle.IsAllocated)
+        {
+            result = AkSoundEngine.UnloadBank(id, _gcHandle.AddrOfPinnedObject());
+        }
+        if (result == AKRESULT.AK_Success || result == AKRESULT.AK_UnknownBankID)
+        {
+            Unload();
+        }
+        else
+        {
+            // Wwise still holds the bank: keep the array pinned (a leak, not a use-after-free)
+            loaded = false;
+        }
+        return result;
+    }
+
     internal void Unload()
     {
         loaded = false;
