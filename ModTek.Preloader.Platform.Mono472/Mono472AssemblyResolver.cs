@@ -4,8 +4,8 @@ using System.Reflection;
 
 namespace ModTek.Preloader;
 
-// Resolves Mono472 dependencies from lib/mono472 and shared ModTek libraries from lib/
-// when Doorstop sets dll_search_path_override exclusively to lib/mono472.
+// Resolves Mono472 dependencies from lib/mono472 and shared ModTek libraries from lib/.
+// See doc/PRELOADER.md#runtime-library-layout for why dll_search_path_override targets lib/mono472/.
 internal sealed class Mono472AssemblyResolver
 {
     private readonly string _mono472Directory;

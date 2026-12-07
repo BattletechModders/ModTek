@@ -49,6 +49,8 @@
 - `Mods/ModTek/lib/mono472/fallback/`: fallback assemblies appended **after** `Managed/` via `dll_search_path_fallback`. Holds Unity 2018.4's `netstandard.dll` (2.0) facade so retail falls through to it while Unity 6+ Mono uses its own `Managed/netstandard.dll` (2.1) without being shadowed.
 - `Mods/ModTek/lib/coreclr10/`: assemblies that only run on `.NET 10` CoreCLR (Unity 7).
 
+**Why Mono sets `dll_search_path_override` to `lib/mono472/` instead of `lib/`:** Mono probes `assemblies_path` (`dll_search_path_override` -> `BattleTech_Data/Managed/` -> `dll_search_path_fallback`) **before** raising `AppDomain.AssemblyResolve`. Both retail 2018.4 and Unity 6 ship `0Harmony.dll` (`1.2.0.1`) inside `BattleTech_Data/Managed/`, so pointing `dll_search_path_override` at `lib/` would let `Managed/0Harmony.dll` (or any other colliding runtime dependency in `Managed/`) shadow `lib/mono472/` before `Mono472AssemblyResolver` ever runs. Keeping `lib/mono472/` in `dll_search_path_override` gives runtime dependencies precedence over `Managed/`, while `lib/` holds only ModTek/HarmonyInterop assemblies that do not exist in `Managed/`, so resolving `lib/` through `Mono472AssemblyResolver` (`AppDomain.AssemblyResolve`) is safe without multi-folder override support.
+
 ### Build Output Copy Layout
 
 | Project | Copied Build Outputs | Target Directory |
