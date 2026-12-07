@@ -8,6 +8,9 @@
       {HintPathFromItem};
       $(BattleTechGameDir)\BattleTech_Data\Managed
     </AssemblySearchPaths>
+    <NoWarn>CS0436,MSB3245</NoWarn>
+    <!-- CS0436: The type 'IgnoresAccessChecksToAttribute' ... conflicts with the imported type -->
+    <!-- MSB3245: Could not locate the assembly "System.IO.Compression.FileSystem" -->
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
   </PropertyGroup>
 
