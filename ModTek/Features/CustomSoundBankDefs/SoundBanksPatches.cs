@@ -176,17 +176,11 @@ internal static class LoadedAudioBank_UnloadBank
         {
             return true;
         }
-        if (__instance.isLoaded)
-        {
-            var result = soundBank.UnloadFromWwise(___id);
-            Log.Main.Debug?.Log("	UnloadBank result:" + result);
-            __instance.isLoaded = false;
-            ___id = uint.MaxValue;
-        }
-        else
-        {
-            soundBank.Unload();
-        }
+        var result = AKRESULT.AK_Success;
+        soundBank.Unload(___id, ref result);
+        Log.Main.Debug?.Log("\tUnloadBank result:" + result);
+        __instance.isLoaded = false;
+        ___id = uint.MaxValue;
         return false;
     }
 }
