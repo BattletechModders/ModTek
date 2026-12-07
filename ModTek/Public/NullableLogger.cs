@@ -84,6 +84,13 @@ public sealed class NullableLogger
 
     private ILevel? SyncLevelLogger(ref bool lowerLevelEnabled, LogLevel logLevel, ILevel? logger)
     {
+        // DebugBridge is initialized just before the ModTek injector runs
+        // if unset, it means we run outside BattleTech
+        if (!BattleTech.DebugBridge.Initialized)
+        {
+            return null;
+        }
+
         if (lowerLevelEnabled || _logImpl.IsEnabledFor(logLevel))
         {
             lowerLevelEnabled = true;
