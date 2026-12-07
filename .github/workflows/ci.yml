@@ -51,20 +51,6 @@ jobs:
         chmod 644 winhttp.dll libbattlehinge.so libbattlehinge.dylib
         chmod 644 Mods/ModTek/lib/*.dll Mods/ModTek/lib/mono472/*.dll Mods/ModTek/lib/mono472/fallback/*.dll Mods/ModTek/lib/coreclr10/*.dll
         7z a -tzip -mx9 "$DIST_DIR/${{ matrix.zipname }}" -ir!.
-        cd -
-        if [ "${{ matrix.target }}" = "u7" ]; then
-          for proj in \
-            ModTek.Preloader.Platform.CoreCLR10/ModTek.Preloader.Platform.CoreCLR10.csproj \
-            ModTek.Preloader.Platform.Mono472/ModTek.Preloader.Platform.Mono472.csproj \
-            ModTek.InjectorsTask/ModTek.InjectorsTask.csproj \
-            ModTekInjector/ModTekInjector.csproj \
-            ModTekSimpleInjector/ModTekSimpleInjector.csproj \
-            ModTek/ModTek.csproj; do
-            dotnet clean "$proj" --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="${{ matrix.target }}"
-          done
-        else
-          dotnet clean --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="${{ matrix.target }}"
-        fi
 
   release:
     needs: build
