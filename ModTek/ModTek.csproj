@@ -20,6 +20,8 @@
     <Publicize Include="UnityEngine.CoreModule" IncludeCompilerGeneratedMembers="false" />
     <!-- Avoid overriding publicizied methods by not publicizing them in the first place -->
     <Publicize Include="Newtonsoft.Json" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
+    <!-- Member-level publicize for CoreClrInliningFix to hook HarmonyLib.PatchFunctions.UpdateWrapper without reflection -->
+    <Publicize Include="0Harmony:HarmonyLib.PatchFunctions.UpdateWrapper" />
   </ItemGroup>
 
   <ItemGroup>
