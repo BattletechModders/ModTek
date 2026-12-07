@@ -15,6 +15,7 @@ Directory.Build.props
 *.DotSettings
 .vs/
 .vscode/settings.json
+.kilo
 
 # Build results
 [Aa]rtifacts/
