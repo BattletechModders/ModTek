@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 
@@ -9,9 +8,6 @@ namespace ModTek.Preloader;
 // when Doorstop sets dll_search_path_override exclusively to lib/mono472.
 internal sealed class Mono472AssemblyResolver
 {
-    [ThreadStatic]
-    private static HashSet<string> s_resolving;
-
     private readonly string _mono472Directory;
     private readonly string _libDirectory;
     private bool _installed;
@@ -41,31 +37,18 @@ internal sealed class Mono472AssemblyResolver
             return null;
         }
 
-        s_resolving ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!s_resolving.Add(name))
+        var path = Path.Combine(_mono472Directory, name + ".dll");
+        if (File.Exists(path))
         {
-            return null;
+            return Assembly.LoadFile(path);
         }
 
-        try
+        path = Path.Combine(_libDirectory, name + ".dll");
+        if (File.Exists(path))
         {
-            var path = Path.Combine(_mono472Directory, name + ".dll");
-            if (File.Exists(path))
-            {
-                return Assembly.LoadFile(path);
-            }
-
-            path = Path.Combine(_libDirectory, name + ".dll");
-            if (File.Exists(path))
-            {
-                return Assembly.LoadFile(path);
-            }
-
-            return null;
+            return Assembly.LoadFile(path);
         }
-        finally
-        {
-            s_resolving.Remove(name);
-        }
+
+        return null;
     }
 }
