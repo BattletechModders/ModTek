@@ -167,13 +167,21 @@ internal static class LoadedAudioBank_UnloadBank
         return ModTek.Enabled;
     }
 
-    public static void Postfix(LoadedAudioBank __instance)
+    // A ModTek bank is loaded from memory, so it is unloaded with that memory's address, synchronously,
+    // before its array is released; the original passes a null pointer, which Wwise ignores for such a bank.
+    public static bool Prefix(LoadedAudioBank __instance, ref uint ___id)
     {
         Log.Main.Debug?.Log("LoadedAudioBank.UnloadBank " + __instance.name);
-        if (SoundBanksFeature.soundBanks.TryGetValue(__instance.name, out var soundBank))
+        if (!SoundBanksFeature.soundBanks.TryGetValue(__instance.name, out var soundBank))
         {
-            soundBank.Unload();
+            return true;
         }
+        var result = AKRESULT.AK_Success;
+        soundBank.Unload(___id, ref result);
+        Log.Main.Debug?.Log("\tUnloadBank result:" + result);
+        __instance.isLoaded = false;
+        ___id = uint.MaxValue;
+        return false;
     }
 }
 

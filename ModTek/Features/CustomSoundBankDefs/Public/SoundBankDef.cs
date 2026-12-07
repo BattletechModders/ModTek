@@ -31,13 +31,23 @@ public class SoundBankDef
         catch
         {
             result = AKRESULT.AK_Fail;
-            Unload();
+            Unload(id, ref result);
         }
     }
 
-    internal void Unload()
+    internal void Unload(uint id, ref AKRESULT result)
     {
-        loaded = false;
+        if (loaded)
+        {
+            loaded = false;
+            // Wwise keys a bank loaded from memory by its address; a null pointer finds no bank
+            result = AkSoundEngine.UnloadBank(id, _gcHandle.AddrOfPinnedObject());
+            if (result != AKRESULT.AK_Success && result != AKRESULT.AK_UnknownBankID)
+            {
+                // Wwise still holds the bank: keep the array pinned (a leak, not a use-after-free)
+                return;
+            }
+        }
         if (_gcHandle.IsAllocated)
         {
             _gcHandle.Free();
