@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using HBS.Logging;
 using JetBrains.Annotations;
 using ModTek.Features.Logging;
+using ModTek.Util;
 
 namespace ModTek.Public;
 
@@ -84,9 +85,7 @@ public sealed class NullableLogger
 
     private ILevel? SyncLevelLogger(ref bool lowerLevelEnabled, LogLevel logLevel, ILevel? logger)
     {
-        // DebugBridge is initialized just before the ModTek injector runs
-        // if unset, it means we run outside BattleTech
-        if (!BattleTech.DebugBridge.Initialized)
+        if (!MTUnityUtils.IsInUnity)
         {
             return null;
         }
