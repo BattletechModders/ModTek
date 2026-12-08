@@ -15,7 +15,7 @@ internal static class ShimInjectorPatches
     private static bool _locationPatched;
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static string OriginalLocation(Assembly assembly)
+    private static string UnpatchedLocation(Assembly assembly)
     {
         throw new NotImplementedException("Reverse patch stub");
     }
@@ -26,7 +26,7 @@ internal static class ShimInjectorPatches
         {
             return string.Empty;
         }
-        return _locationPatched ? OriginalLocation(assembly) : assembly.Location;
+        return _locationPatched ? UnpatchedLocation(assembly) : assembly.Location;
     }
     internal static void Register(DynamicShimInjector shimInjector)
     {
@@ -56,7 +56,7 @@ internal static class ShimInjectorPatches
             {
                 HarmonyLib.Harmony.ReversePatch(
                     locationGetter,
-                    new HarmonyMethod(typeof(ShimInjectorPatches), nameof(OriginalLocation))
+                    new HarmonyMethod(typeof(ShimInjectorPatches), nameof(UnpatchedLocation))
                 );
                 _locationPatched = true;
             }
@@ -89,7 +89,7 @@ internal static class ShimInjectorPatches
         }
     }
 
-    private static bool FakeLocation(Assembly assembly, ref string result)
+    private static bool OriginalLocation(Assembly assembly, ref string result)
     {
         if (OriginalPathMetadata.TryGetOriginalPath(assembly, out var path))
         {
@@ -99,7 +99,7 @@ internal static class ShimInjectorPatches
         return true;
     }
 
-    private static bool FakeCodeBase(Assembly assembly, ref string result)
+    private static bool OriginalCodeBase(Assembly assembly, ref string result)
     {
         if (OriginalPathMetadata.TryGetOriginalPath(assembly, out var path))
         {
@@ -166,7 +166,7 @@ internal static class ShimInjectorPatches
         [HarmonyPrefix]
         private static bool Location(Assembly __instance, ref string __result)
         {
-            return FakeLocation(__instance, ref __result);
+            return OriginalLocation(__instance, ref __result);
         }
     }
 
@@ -176,7 +176,7 @@ internal static class ShimInjectorPatches
         [HarmonyPrefix]
         private static bool CodeBase(Assembly __instance, ref string __result)
         {
-            return FakeCodeBase(__instance, ref __result);
+            return OriginalCodeBase(__instance, ref __result);
         }
     }
 }
