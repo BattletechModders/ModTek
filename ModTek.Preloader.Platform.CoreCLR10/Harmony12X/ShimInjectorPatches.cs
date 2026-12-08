@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using HarmonyLib;
 using ModTek.Common.Globals;
@@ -12,8 +13,13 @@ namespace ModTek.Preloader.Harmony12X;
 internal static class ShimInjectorPatches
 {
     private static DynamicShimInjector _shimInjector;
-    [ThreadStatic]
-    private static bool _suppressFakeLocation;
+    private static bool _locationPatched;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static string OriginalLocation(Assembly assembly)
+    {
+        throw new NotImplementedException("Reverse patch stub");
+    }
 
     internal static string GetUnpatchedLocation(Assembly assembly)
     {
@@ -21,16 +27,7 @@ internal static class ShimInjectorPatches
         {
             return string.Empty;
         }
-        var previous = _suppressFakeLocation;
-        _suppressFakeLocation = true;
-        try
-        {
-            return assembly.Location;
-        }
-        finally
-        {
-            _suppressFakeLocation = previous;
-        }
+        return _locationPatched ? OriginalLocation(assembly) : assembly.Location;
     }
 
     internal static void Register(DynamicShimInjector shimInjector)
@@ -55,7 +52,17 @@ internal static class ShimInjectorPatches
         harmony.PatchAll(typeof(AssemblyLoadPatches));
         if (Config.Instance.Harmony12XFakeAssemblyLocationEnabled)
         {
+            var locationGetter = AssemblyLocationPatch.GetLocationGetter();
+            if (locationGetter != null)
+            {
+                HarmonyLib.Harmony.ReversePatch(
+                    locationGetter,
+                    new HarmonyMethod(typeof(ShimInjectorPatches), nameof(OriginalLocation))
+                );
+                _locationPatched = true;
+            }
             harmony.PatchAll(typeof(AssemblyLocationPatch));
+            harmony.PatchAll(typeof(AssemblyCodeBasePatch));
         }
     }
 
@@ -90,13 +97,19 @@ internal static class ShimInjectorPatches
 
     private static bool FakeLocation(Assembly assembly, ref string result)
     {
-        if (_suppressFakeLocation)
-        {
-            return true;
-        }
-        if (AssemblyOriginalPathTracker.TryGetLocation(assembly.GetName().Name, out var path))
+        if (OriginalPathMetadata.TryGetOriginalPath(assembly, out var path))
         {
             result = path;
+            return false;
+        }
+        return true;
+    }
+
+    private static bool FakeCodeBase(Assembly assembly, ref string result)
+    {
+        if (OriginalPathMetadata.TryGetOriginalPath(assembly, out var path))
+        {
+            result = new Uri(path).AbsoluteUri;
             return false;
         }
         return true;
@@ -158,17 +171,35 @@ internal static class ShimInjectorPatches
     private static class AssemblyLocationPatch
     {
         // on CoreCLR the getter that actually runs is RuntimeAssembly's override
-        private static MethodBase TargetMethod()
+        internal static MethodBase GetLocationGetter()
         {
             var runtimeAssembly = Type.GetType("System.Reflection.RuntimeAssembly");
             return runtimeAssembly?.GetProperty("Location", BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod();
         }
+
+        private static MethodBase TargetMethod() => GetLocationGetter();
 
         [HarmonyPatch]
         [HarmonyPrefix]
         private static bool Location(Assembly __instance, ref string __result)
         {
             return FakeLocation(__instance, ref __result);
+        }
+    }
+
+    private static class AssemblyCodeBasePatch
+    {
+        private static MethodBase TargetMethod()
+        {
+            var runtimeAssembly = Type.GetType("System.Reflection.RuntimeAssembly");
+            return runtimeAssembly?.GetProperty("CodeBase", BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod();
+        }
+
+        [HarmonyPatch]
+        [HarmonyPrefix]
+        private static bool CodeBase(Assembly __instance, ref string __result)
+        {
+            return FakeCodeBase(__instance, ref __result);
         }
     }
 }

@@ -16,9 +16,8 @@ internal static class AssemblyUtils
         return method.DeclaringType?.FullName + "." + method.Name;
     }
 
-    // Returns the real loaded path (CodeBase on Mono/standalone callers, unpatched Location on CoreCLR).
-    // CoreClrPlatform overrides this with ShimInjectorPatches.GetUnpatchedLocation, which temporarily sets a
-    // [ThreadStatic] bypass flag while reading Assembly.Location so mods still see the faked original path.
+    // Returns the real loaded path (unpatched Assembly.Location via the platform's reverse patch, or
+    // Assembly.CodeBase for standalone callers outside the preloader).
     internal static Func<Assembly, string> ActualLocationProvider { get; set; } = DefaultActualLocationProvider;
 
     private static string DefaultActualLocationProvider(Assembly assembly)
@@ -38,7 +37,7 @@ internal static class AssemblyUtils
         var name = assembly.GetName().Name;
         try
         {
-            // actualPath points to the path of the loaded assembly (CodeBase on Framework/Mono, unpatched Location on CoreCLR)
+            // actualPath points to the path of the loaded assembly (unpatched Location via ActualLocationProvider)
             // location points to the path of the original assembly location
             // if shimmed, this can differ, see preloader fake assembly location setting
             string actualPath = null;
