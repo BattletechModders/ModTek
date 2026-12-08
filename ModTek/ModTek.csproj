@@ -11,11 +11,6 @@
     <Copy SourceFiles="@(Asset)" DestinationFolder="$(BattleTechGameDir)\Mods\ModTek\" />
   </Target>
 
-  <PropertyGroup>
-    <!-- Unsafe alone relies on Mono skipping access checks; CoreCLR (Unity 7) enforces them and honours
-         IgnoresAccessChecksTo (TypeAccessException NullableLogger -> HBS.Logging.Logger+LogImpl without it) -->
-    <PublicizerRuntimeStrategies>Unsafe;IgnoresAccessChecksTo</PublicizerRuntimeStrategies>
-  </PropertyGroup>
   <ItemGroup>
     <!-- Allows to access internal and private members without Harmony Traverse, do not use if inheriting from classes made public -->
     <PackageReference Include="Krafs.Publicizer" />
