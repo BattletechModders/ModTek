@@ -98,12 +98,12 @@ internal static class CoreClrInliningPrescanner
         try
         {
             using var assembly = AssemblyDefinition.ReadAssembly(assemblyPath, DeferredReaderParams);
-            if (!assembly.MainModule.AssemblyReferences.Any(r => HarmonyVersion.SupportedVersions.Any(h => h.Name == r.Name)))
-            {
-                return 0;
-            }
             foreach (var module in assembly.Modules)
             {
+                if (!module.AssemblyReferences.Any(r => HarmonyVersion.SupportedVersions.Any(h => h.Name == r.Name)))
+                {
+                    continue;
+                }
                 foreach (var type in module.Types)
                 {
                     collected += ScanTypeRecursive(type);
