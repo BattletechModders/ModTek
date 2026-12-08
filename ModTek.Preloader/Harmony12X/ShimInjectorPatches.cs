@@ -9,11 +9,15 @@ using ModTek.Preloader.Loader;
 
 namespace ModTek.Preloader.Harmony12X;
 
-internal abstract class ShimInjectorPatchesBase
+internal static class ShimInjectorPatches
 {
     private static DynamicShimInjector _shimInjector;
 
-    internal void Register(DynamicShimInjector shimInjector)
+    internal static void Register(
+        DynamicShimInjector shimInjector,
+        MethodBase locationGetter,
+        MethodBase codeBaseGetter,
+        params Type[] loadPatchTypes)
     {
         _shimInjector = shimInjector;
 
@@ -32,34 +36,31 @@ internal abstract class ShimInjectorPatchesBase
         }
 
         var harmony = new HarmonyLib.Harmony("ModTekPreloader.Harmony12X");
-        RegisterLoadPatches(harmony);
+        foreach (var patchType in loadPatchTypes)
+        {
+            harmony.PatchAll(patchType);
+        }
+
         if (Config.Instance.Harmony12XFakeAssemblyLocationEnabled)
         {
-            var locationGetter = GetLocationGetter();
             if (locationGetter != null)
             {
                 harmony.Patch(
                     locationGetter,
-                    prefix: new HarmonyMethod(typeof(ShimInjectorPatchesBase), nameof(OriginalLocation))
+                    prefix: new HarmonyMethod(typeof(ShimInjectorPatches), nameof(OriginalLocation))
                 );
             }
-
-            var codeBaseGetter = GetCodeBaseGetter();
             if (codeBaseGetter != null)
             {
                 harmony.Patch(
                     codeBaseGetter,
-                    prefix: new HarmonyMethod(typeof(ShimInjectorPatchesBase), nameof(OriginalCodeBase))
+                    prefix: new HarmonyMethod(typeof(ShimInjectorPatches), nameof(OriginalCodeBase))
                 );
             }
         }
     }
 
-    protected abstract void RegisterLoadPatches(HarmonyLib.Harmony harmony);
-    protected abstract MethodBase GetLocationGetter();
-    protected abstract MethodBase GetCodeBaseGetter();
-
-    protected static void InjectPath(ref string assemblyFile)
+    internal static void InjectPath(ref string assemblyFile)
     {
         try
         {
@@ -88,7 +89,7 @@ internal abstract class ShimInjectorPatchesBase
         }
     }
 
-    protected static void InjectBytes(ref byte[] rawAssembly)
+    internal static void InjectBytes(ref byte[] rawAssembly)
     {
         try
         {

@@ -5,22 +5,17 @@ using ModTek.Preloader.Loader;
 
 namespace ModTek.Preloader.Harmony12X;
 
-internal sealed class ShimInjectorPatches : ShimInjectorPatchesBase
+internal static class Mono472ShimPatches
 {
-    protected override void RegisterLoadPatches(HarmonyLib.Harmony harmony)
+    internal static void Register(DynamicShimInjector shimInjector)
     {
-        harmony.PatchAll(typeof(AssemblyLoadFromPatch));
-        harmony.PatchAll(typeof(AssemblyLoadPatches));
-    }
-
-    protected override MethodBase GetLocationGetter()
-    {
-        return typeof(Assembly).GetProperty(nameof(Assembly.Location), BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod();
-    }
-
-    protected override MethodBase GetCodeBaseGetter()
-    {
-        return typeof(Assembly).GetProperty(nameof(Assembly.CodeBase), BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod();
+        ShimInjectorPatches.Register(
+            shimInjector,
+            typeof(Assembly).GetProperty(nameof(Assembly.Location), BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod(),
+            typeof(Assembly).GetProperty(nameof(Assembly.CodeBase), BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod(),
+            typeof(AssemblyLoadFromPatch),
+            typeof(AssemblyLoadPatches)
+        );
     }
 
     // Unity 6 Mono's LoadFrom helper adds a StackCrawlMark& parameter, while retail 2018.4 uses (string, bool)
@@ -41,7 +36,7 @@ internal sealed class ShimInjectorPatches : ShimInjectorPatchesBase
         [HarmonyPrefix]
         private static void LoadFrom_Prefix(ref string __0)
         {
-            InjectPath(ref __0);
+            ShimInjectorPatches.InjectPath(ref __0);
         }
     }
 
@@ -60,7 +55,7 @@ internal sealed class ShimInjectorPatches : ShimInjectorPatchesBase
         [HarmonyPrefix]
         private static void LoadAssemblyRaw_Prefix(ref byte[] rawAssembly)
         {
-            InjectBytes(ref rawAssembly);
+            ShimInjectorPatches.InjectBytes(ref rawAssembly);
         }
     }
 }

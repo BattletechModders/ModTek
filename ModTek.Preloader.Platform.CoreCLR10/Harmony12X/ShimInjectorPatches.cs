@@ -5,24 +5,18 @@ using HarmonyLib;
 
 namespace ModTek.Preloader.Harmony12X;
 
-internal sealed class ShimInjectorPatches : ShimInjectorPatchesBase
+internal static class CoreClrShimPatches
 {
-    protected override void RegisterLoadPatches(HarmonyLib.Harmony harmony)
+    internal static void Register(DynamicShimInjector shimInjector)
     {
-        harmony.PatchAll(typeof(AssemblyLoadPatches));
-    }
-
-    // on CoreCLR the getters that actually run are RuntimeAssembly's overrides
-    protected override MethodBase GetLocationGetter()
-    {
+        // on CoreCLR the getters that actually run are RuntimeAssembly's overrides
         var runtimeAssembly = Type.GetType("System.Reflection.RuntimeAssembly");
-        return runtimeAssembly?.GetProperty("Location", BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod();
-    }
-
-    protected override MethodBase GetCodeBaseGetter()
-    {
-        var runtimeAssembly = Type.GetType("System.Reflection.RuntimeAssembly");
-        return runtimeAssembly?.GetProperty("CodeBase", BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod();
+        ShimInjectorPatches.Register(
+            shimInjector,
+            runtimeAssembly?.GetProperty("Location", BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod(),
+            runtimeAssembly?.GetProperty("CodeBase", BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod(),
+            typeof(AssemblyLoadPatches)
+        );
     }
 
     // nesting avoids this being loaded by Utilities.BuildExtensionMethodCacheForType
@@ -32,35 +26,35 @@ internal sealed class ShimInjectorPatches : ShimInjectorPatchesBase
         [HarmonyPrefix]
         private static void LoadFrom_Prefix(ref string assemblyFile)
         {
-            InjectPath(ref assemblyFile);
+            ShimInjectorPatches.InjectPath(ref assemblyFile);
         }
 
         [HarmonyPatch(typeof(Assembly), nameof(Assembly.LoadFile), typeof(string))]
         [HarmonyPrefix]
         private static void LoadFile_Prefix(ref string path)
         {
-            InjectPath(ref path);
+            ShimInjectorPatches.InjectPath(ref path);
         }
 
         [HarmonyPatch(typeof(AssemblyLoadContext), nameof(AssemblyLoadContext.LoadFromAssemblyPath))]
         [HarmonyPrefix]
         private static void LoadFromAssemblyPath_Prefix(ref string assemblyPath)
         {
-            InjectPath(ref assemblyPath);
+            ShimInjectorPatches.InjectPath(ref assemblyPath);
         }
 
         [HarmonyPatch(typeof(Assembly), nameof(Assembly.Load), typeof(byte[]))]
         [HarmonyPrefix]
         private static void LoadBytes_Prefix(ref byte[] rawAssembly)
         {
-            InjectBytes(ref rawAssembly);
+            ShimInjectorPatches.InjectBytes(ref rawAssembly);
         }
 
         [HarmonyPatch(typeof(Assembly), nameof(Assembly.Load), typeof(byte[]), typeof(byte[]))]
         [HarmonyPrefix]
         private static void LoadBytesWithSymbols_Prefix(ref byte[] rawAssembly)
         {
-            InjectBytes(ref rawAssembly);
+            ShimInjectorPatches.InjectBytes(ref rawAssembly);
         }
     }
 }

@@ -37,7 +37,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
     public void RegisterShimPatches(DynamicShimInjector shimInjector)
     {
         _shimInjector = shimInjector;
-        new ShimInjectorPatches().Register(shimInjector);
+        CoreClrShimPatches.Register(shimInjector);
         AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
     }
 

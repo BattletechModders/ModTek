@@ -22,8 +22,8 @@ internal class ShimCacheManifest
         _platform = platform;
         _injector = injector;
         // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
-        // metadata rewrites (32BITREQUIRED / <Module>-nested types), and embedded original-path metadata
-        manifestHeader = "shim-v5 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
+        // metadata rewrites (32BITREQUIRED / <Module>-nested types), and embedded shimmed-location attribute
+        manifestHeader = "shim-v6 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
         Load();
     }
 
@@ -137,10 +137,34 @@ internal class ShimCacheManifest
         }
 
         var path = Path.Combine(Paths.AssembliesShimmedDirectory, $"{assemblyDefinition.Name.Name}.dll");
-        OriginalPathMetadata.Embed(assemblyDefinition, originalPath, path);
+        EmbedLocationMetadata(assemblyDefinition, originalPath, path);
         Logger.Main.Log($"Saving shimmed assembly to `{FileUtils.GetRelativePath(path)}`.");
         assemblyDefinition.Write(path);
         return path;
+    }
+
+    private static void EmbedLocationMetadata(AssemblyDefinition assemblyDefinition, string originalAbsolutePath, string shimmedAbsolutePath)
+    {
+        var module = assemblyDefinition.MainModule;
+        var originalRelative = FileUtils.GetRealRelativePath(originalAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
+        var shimmedRelative = FileUtils.GetRealRelativePath(shimmedAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
+
+        var attrTypeName = typeof(ModTekInternalShimmedLocationAttribute).FullName;
+        for (var i = assemblyDefinition.CustomAttributes.Count - 1; i >= 0; i--)
+        {
+            if (assemblyDefinition.CustomAttributes[i].AttributeType.FullName == attrTypeName)
+            {
+                assemblyDefinition.CustomAttributes.RemoveAt(i);
+            }
+        }
+
+        var ctor = module.ImportReference(
+            typeof(ModTekInternalShimmedLocationAttribute).GetConstructor(new[] { typeof(string), typeof(string) })
+        );
+        var attribute = new CustomAttribute(ctor);
+        attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, originalRelative));
+        attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, shimmedRelative));
+        assemblyDefinition.CustomAttributes.Add(attribute);
     }
 
     private static bool IsModAssembly(string absolutePath)

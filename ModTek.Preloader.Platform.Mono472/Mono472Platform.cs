@@ -35,7 +35,7 @@ internal class Mono472Platform : IPreloaderPlatform
     public void RegisterShimPatches(DynamicShimInjector shimInjector)
     {
         _shimInjector = shimInjector;
-        new ShimInjectorPatches().Register(shimInjector);
+        Mono472ShimPatches.Register(shimInjector);
         AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
     }
 
@@ -71,7 +71,7 @@ internal class Mono472Platform : IPreloaderPlatform
     public IEnumerable<string> GetLoadedAssemblyDisplayEntries()
     {
         return AppDomain.CurrentDomain.GetAssemblies()
-            .Select(AssemblyUtils.GetLoadedLocation)
+            .Select(AssemblyLocationUtils.GetLoadedLocation)
             .Where(l => !string.IsNullOrWhiteSpace(l))
             .Select(FileUtils.GetRelativePath);
     }
