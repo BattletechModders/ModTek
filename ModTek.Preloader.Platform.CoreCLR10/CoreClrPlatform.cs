@@ -23,7 +23,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
         _coreClrLibDirectory = coreClrLibDirectory;
         _libDirectory = libDirectory;
         DirectoryLayout = AssemblyDirectoryLayout.ForCoreClr10(coreClrLibDirectory);
-        AssemblyUtils.ActualLocationProvider = ShimInjectorPatches.GetUnpatchedLocation;
+        AssemblyUtils.ActualLocationProvider = ShimInjectorPatchesBase.GetUnpatchedLocation;
     }
 
     public AssemblyDirectoryLayout DirectoryLayout { get; }
@@ -38,7 +38,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
     public void RegisterShimPatches(DynamicShimInjector shimInjector)
     {
         _shimInjector = shimInjector;
-        ShimInjectorPatches.Register(shimInjector);
+        new ShimInjectorPatches().Register(shimInjector);
         AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
     }
 
@@ -72,7 +72,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
 
     public string GetAssemblyShortcutTargetUri(Assembly assembly)
     {
-        var actualLocation = ShimInjectorPatches.GetUnpatchedLocation(assembly);
+        var actualLocation = ShimInjectorPatchesBase.GetUnpatchedLocation(assembly);
         return Path.IsPathRooted(actualLocation) ? new Uri(actualLocation).AbsoluteUri : null;
     }
 
