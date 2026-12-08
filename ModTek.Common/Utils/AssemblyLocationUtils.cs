@@ -44,7 +44,7 @@ internal static class AssemblyLocationUtils
     {
         if (assembly == null || assembly.IsDynamic)
         {
-            return string.Empty;
+            return null;
         }
 
         var attr = GetShimmedLocationAttribute(assembly);
