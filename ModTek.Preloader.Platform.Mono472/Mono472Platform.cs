@@ -21,7 +21,6 @@ internal class Mono472Platform : IPreloaderPlatform
         _mono472Directory = mono472Directory;
         _libDirectory = libDirectory;
         DirectoryLayout = AssemblyDirectoryLayout.ForMono472(mono472Directory);
-        AssemblyUtils.ActualLocationProvider = ShimInjectorPatchesBase.GetUnpatchedLocation;
     }
 
     public AssemblyDirectoryLayout DirectoryLayout { get; }
@@ -65,14 +64,14 @@ internal class Mono472Platform : IPreloaderPlatform
 
     public string GetAssemblyShortcutTargetUri(Assembly assembly)
     {
-        var actualLocation = ShimInjectorPatchesBase.GetUnpatchedLocation(assembly);
+        var actualLocation = assembly.GetLoadedLocation();
         return Path.IsPathRooted(actualLocation) ? new Uri(actualLocation).AbsoluteUri : null;
     }
 
     public IEnumerable<string> GetLoadedAssemblyDisplayEntries()
     {
         return AppDomain.CurrentDomain.GetAssemblies()
-            .Select(ShimInjectorPatchesBase.GetUnpatchedLocation)
+            .Select(AssemblyUtils.GetLoadedLocation)
             .Where(l => !string.IsNullOrWhiteSpace(l))
             .Select(FileUtils.GetRelativePath);
     }

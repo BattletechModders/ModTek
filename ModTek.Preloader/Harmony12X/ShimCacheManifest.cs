@@ -23,7 +23,7 @@ internal class ShimCacheManifest
         _injector = injector;
         // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
         // metadata rewrites (32BITREQUIRED / <Module>-nested types), and embedded original-path metadata
-        manifestHeader = "shim-v4 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
+        manifestHeader = "shim-v5 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
         Load();
     }
 
@@ -136,8 +136,8 @@ internal class ShimCacheManifest
             return null;
         }
 
-        OriginalPathMetadata.Embed(assemblyDefinition, originalPath);
         var path = Path.Combine(Paths.AssembliesShimmedDirectory, $"{assemblyDefinition.Name.Name}.dll");
+        OriginalPathMetadata.Embed(assemblyDefinition, originalPath, path);
         Logger.Main.Log($"Saving shimmed assembly to `{FileUtils.GetRelativePath(path)}`.");
         assemblyDefinition.Write(path);
         return path;

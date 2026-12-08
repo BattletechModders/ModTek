@@ -1,10 +1,10 @@
 using System;
 using System.IO;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using HarmonyLib;
 using ModTek.Common.Globals;
 using ModTek.Common.Logging;
+using ModTek.Common.Utils;
 using ModTek.Preloader.Loader;
 
 namespace ModTek.Preloader.Harmony12X;
@@ -12,22 +12,6 @@ namespace ModTek.Preloader.Harmony12X;
 internal abstract class ShimInjectorPatchesBase
 {
     private static DynamicShimInjector _shimInjector;
-    private static bool _locationPatched;
-
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static string UnpatchedLocation(Assembly assembly)
-    {
-        throw new NotImplementedException("Reverse patch stub");
-    }
-
-    internal static string GetUnpatchedLocation(Assembly assembly)
-    {
-        if (assembly.IsDynamic)
-        {
-            return string.Empty;
-        }
-        return _locationPatched ? UnpatchedLocation(assembly) : assembly.Location;
-    }
 
     internal void Register(DynamicShimInjector shimInjector)
     {
@@ -54,11 +38,6 @@ internal abstract class ShimInjectorPatchesBase
             var locationGetter = GetLocationGetter();
             if (locationGetter != null)
             {
-                HarmonyLib.Harmony.ReversePatch(
-                    locationGetter,
-                    new HarmonyMethod(typeof(ShimInjectorPatchesBase), nameof(UnpatchedLocation))
-                );
-                _locationPatched = true;
                 harmony.Patch(
                     locationGetter,
                     prefix: new HarmonyMethod(typeof(ShimInjectorPatchesBase), nameof(OriginalLocation))
@@ -123,7 +102,7 @@ internal abstract class ShimInjectorPatchesBase
 
     private static bool OriginalLocation(Assembly __instance, ref string __result)
     {
-        if (OriginalPathMetadata.TryGetOriginalPath(__instance, out var path))
+        if (__instance.TryGetOriginalLocation(out var path))
         {
             __result = path;
             return false;
@@ -133,7 +112,7 @@ internal abstract class ShimInjectorPatchesBase
 
     private static bool OriginalCodeBase(Assembly __instance, ref string __result)
     {
-        if (OriginalPathMetadata.TryGetOriginalPath(__instance, out var path))
+        if (__instance.TryGetOriginalLocation(out var path))
         {
             __result = new Uri(path).AbsoluteUri;
             return false;

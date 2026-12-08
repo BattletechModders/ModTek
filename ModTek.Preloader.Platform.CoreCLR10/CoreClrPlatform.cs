@@ -23,7 +23,6 @@ internal class CoreClrPlatform : IPreloaderPlatform
         _coreClrLibDirectory = coreClrLibDirectory;
         _libDirectory = libDirectory;
         DirectoryLayout = AssemblyDirectoryLayout.ForCoreClr10(coreClrLibDirectory);
-        AssemblyUtils.ActualLocationProvider = ShimInjectorPatchesBase.GetUnpatchedLocation;
     }
 
     public AssemblyDirectoryLayout DirectoryLayout { get; }
@@ -72,7 +71,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
 
     public string GetAssemblyShortcutTargetUri(Assembly assembly)
     {
-        var actualLocation = ShimInjectorPatchesBase.GetUnpatchedLocation(assembly);
+        var actualLocation = assembly.GetLoadedLocation();
         return Path.IsPathRooted(actualLocation) ? new Uri(actualLocation).AbsoluteUri : null;
     }
 
