@@ -76,23 +76,15 @@ internal static class CoreClrInliningPrescanner
 
     private static IEnumerable<string> EnumerateModAssemblies()
     {
-        var modTekDll = Path.Combine(Paths.ModTekLibDirectory, "ModTek.dll");
-        if (File.Exists(modTekDll))
-        {
-            yield return modTekDll;
-        }
-
         if (!Directory.Exists(Paths.ModsDirectory))
         {
             yield break;
         }
 
         var skipDotModTek = Paths.DotModTekDirectory + Path.DirectorySeparatorChar;
-        var skipModTek = Paths.ModTekDirectory + Path.DirectorySeparatorChar;
         foreach (var file in Directory.GetFiles(Paths.ModsDirectory, "*.dll", SearchOption.AllDirectories))
         {
-            if (file.StartsWith(skipDotModTek, StringComparison.OrdinalIgnoreCase)
-                || file.StartsWith(skipModTek, StringComparison.OrdinalIgnoreCase))
+            if (file.StartsWith(skipDotModTek, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
