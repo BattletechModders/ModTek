@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using ModTek.Common;
 using ModTek.Common.Globals;
 using ModTek.Common.Logging;
 using ModTek.Common.Utils;
@@ -11,9 +12,14 @@ namespace ModTek.Injectors;
 
 internal class Runner : IDisposable
 {
-    internal static void Run()
+    internal static void Run(IInjectorAssemblyLoader assemblyLoader)
     {
-        using var injectorsRunner = new Runner();
+        if (assemblyLoader == null)
+        {
+            throw new ArgumentNullException(nameof(assemblyLoader));
+        }
+
+        using var injectorsRunner = new Runner(assemblyLoader);
         if (injectorsRunner.IsUpToDate)
         {
             return;
@@ -34,10 +40,12 @@ internal class Runner : IDisposable
 
     private readonly AssemblyCache _assemblyCache;
     private readonly InjectionCacheManifest _injectionCacheManifest;
-    private Runner()
+    private readonly IInjectorAssemblyLoader _assemblyLoader;
+    private Runner(IInjectorAssemblyLoader assemblyLoader)
     {
-        _assemblyCache = new AssemblyCache();
-        _injectionCacheManifest = new InjectionCacheManifest();
+        _assemblyCache = new AssemblyCache(assemblyLoader.DirectoryLayout, assemblyLoader.AlreadyLoadedAssemblies);
+        _injectionCacheManifest = new InjectionCacheManifest(assemblyLoader.DirectoryLayout);
+        _assemblyLoader = assemblyLoader;
     }
 
     private bool IsUpToDate => _injectionCacheManifest.IsUpToDate;
@@ -63,7 +71,7 @@ internal class Runner : IDisposable
         Assembly injector;
         try
         {
-            injector = Assembly.LoadFile(injectorPath);
+            injector = _assemblyLoader.LoadInjectorAssembly(injectorPath);
         }
         catch (Exception ex)
         {

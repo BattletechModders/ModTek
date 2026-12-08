@@ -52,13 +52,11 @@ namespace Harmony
 			{
 				var assembly = typeof(HarmonyInstance).Assembly;
 				var version = assembly.GetName().Version;
-				var location = assembly.Location;
-				if (location == null || location == "") location = new Uri(assembly.CodeBase).LocalPath;
+				var location = GetAssemblyLocation(assembly);
 				FileLog.Log("### Harmony id=" + id + ", version=" + version + ", location=" + location);
 				var callingMethod = GetOutsideCaller();
 				var callingAssembly = callingMethod.DeclaringType.Assembly;
-				location = callingAssembly.Location;
-				if (location == null || location == "") location = new Uri(callingAssembly.CodeBase).LocalPath;
+				location = GetAssemblyLocation(callingAssembly);
 				FileLog.Log("### Started from " + callingMethod.FullDescription() + ", location " + location);
 				FileLog.Log("### At " + DateTime.Now.ToString("yyyy-MM-dd hh.mm.ss"));
 			}
@@ -75,6 +73,28 @@ namespace Harmony
 		{
 			if (id == null) throw new Exception("id cannot be null");
 			return new HarmonyInstance(id);
+		}
+
+		private static string GetAssemblyLocation(Assembly assembly)
+		{
+			var location = assembly.Location;
+			if (location == null || location == "") location = GetCodeBaseLocation(assembly);
+			return location;
+		}
+
+		private static string GetCodeBaseLocation(Assembly assembly)
+		{
+			try
+			{
+				if (!assembly.IsDynamic && !string.IsNullOrEmpty(assembly.CodeBase))
+				{
+					return new Uri(assembly.CodeBase).LocalPath;
+				}
+			}
+			catch (NotSupportedException)
+			{
+			}
+			return assembly.Location;
 		}
 
 		private MethodBase GetOutsideCaller()

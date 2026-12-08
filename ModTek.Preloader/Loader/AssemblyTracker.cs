@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -12,7 +12,7 @@ internal static class AssemblyTracker
 {
     private static readonly HashSet<Assembly> s_assembliesLoaded = new();
 
-    internal static void Setup()
+    internal static void Setup(IPreloaderPlatform platform)
     {
         File.WriteAllText(Paths.AssembliesLoadedLogPath, "Loaded assemblies:");
         FileUtils.SetupCleanDirectory(Paths.AssembliesLoadedDirectory);
@@ -21,7 +21,7 @@ internal static class AssemblyTracker
         {
             try
             {
-                ProcessAssembly(args.LoadedAssembly);
+                ProcessAssembly(args.LoadedAssembly, platform);
             }
             catch (Exception e)
             {
@@ -31,13 +31,13 @@ internal static class AssemblyTracker
 
         foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
         {
-            ProcessAssembly(assembly);
+            ProcessAssembly(assembly, platform);
         }
     }
 
-    private static void ProcessAssembly(Assembly assembly)
+    private static void ProcessAssembly(Assembly assembly, IPreloaderPlatform platform)
     {
-        if (assembly.ReflectionOnly)
+        if (!platform.ShouldTrackAssembly(assembly))
         {
             return;
         }
@@ -50,12 +50,16 @@ internal static class AssemblyTracker
         var locationOrName = AssemblyUtils.GetLocationOrName(assembly);
         File.AppendAllText(Paths.AssembliesLoadedLogPath, CSharpUtils.AsTextListLine(locationOrName));
 
-        if (assembly.IsDynamic || !Path.IsPathRooted(assembly.Location))
+        if (assembly.IsDynamic)
         {
             return;
         }
 
-        var targetPath = new Uri(assembly.CodeBase).AbsoluteUri;
+        var targetPath = platform.GetAssemblyShortcutTargetUri(assembly);
+        if (string.IsNullOrEmpty(targetPath))
+        {
+            return;
+        }
         var linkPath = Path.Combine(Paths.AssembliesLoadedDirectory, assembly.GetName().Name + ".dll.url");
         File.WriteAllText(
             linkPath,

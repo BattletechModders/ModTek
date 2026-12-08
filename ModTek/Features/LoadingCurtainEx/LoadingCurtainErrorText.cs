@@ -62,7 +62,11 @@ internal static class LoadingCurtainErrorText
         rectTransform.anchoredPosition = new Vector2(0, -200);
 
         tmProText = textGameObject.AddComponent<TextMeshProUGUI>();
+#if MODTEK_UNITY6 || MODTEK_UNITY7
+        tmProText.textWrappingMode = TextWrappingModes.Normal;
+#else
         tmProText.enableWordWrapping = true;
+#endif
         tmProText.alignment = TextAlignmentOptions.Top;
         tmProText.fontSize = 18;
 

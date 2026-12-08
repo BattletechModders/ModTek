@@ -13,6 +13,7 @@
   </Target>
   
   <ItemGroup>
+    <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
   </ItemGroup>
 

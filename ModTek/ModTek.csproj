@@ -40,14 +40,14 @@
     <Reference Include="Assembly-CSharp-firstpass">
       <Private>False</Private>
     </Reference>
-
-    <Reference Include="System.Data">
+    
+    <Reference Include="System.Data" Condition="'$(ModTekTarget)' != 'u7'">
       <Private>False</Private>
     </Reference>
-    <Reference Include="System.Xml">
+    <Reference Include="System.Xml" Condition="'$(ModTekTarget)' != 'u7'">
       <Private>False</Private>
     </Reference>
-
+    
     <Reference Include="Dapper.Unity">
       <Private>False</Private>
     </Reference>
@@ -60,7 +60,7 @@
     <Reference Include="Newtonsoft.Json">
       <Private>False</Private>
     </Reference>
-
+    
     <Reference Include="Unity.TextMeshPro">
       <Private>False</Private>
     </Reference>
@@ -68,6 +68,9 @@
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AssetBundleModule">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TypeRegistryModule" Condition="'$(ModTekTarget)' == 'u7'">
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -13,13 +13,17 @@ namespace ModTek.Preloader.Harmony12X;
 internal class ShimCacheManifest
 {
     private readonly SortedDictionary<string, CacheEntry> data = new();
+    private readonly IPreloaderPlatform _platform;
     private readonly DynamicShimInjector _injector;
     private readonly string manifestHeader;
 
-    internal ShimCacheManifest(DynamicShimInjector injector)
+    internal ShimCacheManifest(IPreloaderPlatform platform, DynamicShimInjector injector)
     {
+        _platform = platform;
         _injector = injector;
-        manifestHeader = InjectionCacheManifest.GetActualManifestContent();
+        // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
+        // metadata rewrites (32BITREQUIRED / <Module>-nested types), and embedded shimmed-location attribute
+        manifestHeader = "shim-v6 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
         Load();
     }
 
@@ -87,7 +91,7 @@ internal class ShimCacheManifest
         }
 
         var begin = DateTime.Now;
-        var shimmedPath = DetectAndPatchHarmony(originalAbsolutePath);
+        var shimmedPath = PatchAndSave(originalAbsolutePath);
         var absolutePath = shimmedPath ?? originalAbsolutePath;
         data[originalPath] = new CacheEntry(time, originalPath, absolutePath);
         Save();
@@ -111,18 +115,68 @@ internal class ShimCacheManifest
         Logger.Main.Log(text);
     }
 
-    private string DetectAndPatchHarmony(string originalPath)
+    private string PatchAndSave(string originalPath)
     {
-        var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath);
-        if (!_injector.DetectAndPatchHarmony(assemblyDefinition))
+        // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
+        using var resolver = _platform.DirectoryLayout.CreateReadOnlyResolver();
+        // writing can resolve a referenced type (an enum-typed parameter default, for one), and a mod may reference
+        // another mod: fall back to the DLLs in the folders of the assemblies loaded so far (dependencies load first)
+        resolver.ResolveFailure += (_, reference) =>
+            AssemblyOriginalPathTracker.TryGetLocation(reference.Name, out var location)
+                ? AssemblyDefinition.ReadAssembly(location, new ReaderParameters { AssemblyResolver = resolver })
+                : null;
+        using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver });
+        // access grants go to mod assemblies only: never the game's own (Managed, AssembliesInjected) nor ModTek's,
+        // which is built with IgnoresAccessChecksTo
+        var patched = IsModAssembly(originalPath)
+            ? _injector.PatchModAssembly(assemblyDefinition)
+            : _injector.DetectAndPatchHarmony(assemblyDefinition);
+        if (!patched)
         {
             return null;
         }
 
         var path = Path.Combine(Paths.AssembliesShimmedDirectory, $"{assemblyDefinition.Name.Name}.dll");
+        EmbedLocationMetadata(assemblyDefinition, originalPath, path);
         Logger.Main.Log($"Saving shimmed assembly to `{FileUtils.GetRelativePath(path)}`.");
         assemblyDefinition.Write(path);
         return path;
+    }
+
+    private static void EmbedLocationMetadata(AssemblyDefinition assemblyDefinition, string originalAbsolutePath, string shimmedAbsolutePath)
+    {
+        var module = assemblyDefinition.MainModule;
+        var originalRelative = FileUtils.GetRealRelativePath(originalAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
+        var shimmedRelative = FileUtils.GetRealRelativePath(shimmedAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
+
+        var attrTypeName = typeof(ModTekInternalShimmedLocationAttribute).FullName;
+        for (var i = assemblyDefinition.CustomAttributes.Count - 1; i >= 0; i--)
+        {
+            if (assemblyDefinition.CustomAttributes[i].AttributeType.FullName == attrTypeName)
+            {
+                assemblyDefinition.CustomAttributes.RemoveAt(i);
+            }
+        }
+
+        var ctor = module.ImportReference(
+            typeof(ModTekInternalShimmedLocationAttribute).GetConstructor(new[] { typeof(string), typeof(string) })
+        );
+        var attribute = new CustomAttribute(ctor);
+        attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, originalRelative));
+        attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, shimmedRelative));
+        assemblyDefinition.CustomAttributes.Add(attribute);
+    }
+
+    private static bool IsModAssembly(string absolutePath)
+    {
+        return IsUnder(absolutePath, Paths.ModsDirectory)
+            && !IsUnder(absolutePath, Paths.ModTekDirectory)
+            && !IsUnder(absolutePath, Paths.DotModTekDirectory);
+    }
+
+    private static bool IsUnder(string path, string directory)
+    {
+        return path.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     private class CacheEntry : IComparable<CacheEntry>, IEquatable<CacheEntry>

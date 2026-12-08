@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -11,30 +11,32 @@ internal static class AssemblyOriginalPathTracker
     // name to path
     private static readonly Dictionary<string, string> AssemblyPaths = new();
 
-    internal static void SetupAssemblyResolve()
+    internal static void SetupAssemblyResolve(IPreloaderPlatform platform)
     {
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
         {
             Logger.Main.Log($"Unhandled exception: {args.ExceptionObject}");
         };
 
-        AppDomain.CurrentDomain.AssemblyResolve += (_, args) =>
+        Assembly TryResolve(AssemblyName resolvingName, Func<string, Assembly> loadFromPath)
         {
             try
             {
-                var resolvingName = new AssemblyName(args.Name);
-                if (AssemblyPaths.TryGetValue(resolvingName.Name, out var assemblyPath))
+                if (TryGetLocation(resolvingName.Name, out var assemblyPath))
                 {
                     Logger.Main.Log($"Found assembly {resolvingName.Name} at {assemblyPath}.");
-                    return Assembly.LoadFile(assemblyPath);
+                    return loadFromPath(assemblyPath);
                 }
             }
             catch (Exception e)
             {
-                Logger.Main.Log($"Error when resolving assembly {args.Name}: {e}");
+                Logger.Main.Log($"Error when resolving assembly {resolvingName.FullName}: {e}");
             }
             return null;
-        };
+        }
+
+        AppDomain.CurrentDomain.AssemblyResolve += (_, args) => TryResolve(new AssemblyName(args.Name), platform.LoadResolvedOriginalAssembly);
+        platform.RegisterAdditionalOriginalPathResolvers(TryResolve);
     }
 
     private static readonly HashSet<string> ProcessedDirectories = new();

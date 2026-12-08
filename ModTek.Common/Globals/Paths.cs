@@ -6,6 +6,7 @@ namespace ModTek.Common.Globals;
 internal static class Paths
 {
     // Common paths
+    internal static readonly string BaseDirectory = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "..", "..", ".."));
 
     // Linux:
     // BATTLETECH/Mods/ModTek/lib/ModTek.Common.dll
@@ -17,10 +18,21 @@ internal static class Paths
     // Windows:
     // BATTLETECH\Mods\ModTek\lib\ModTek.Common.dll
     // BATTLETECH\BattleTech_Data\Managed
-    internal static readonly string BaseDirectory = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "..", "..", ".."));
-    // Mac has Data, but we have a symlink from BattleTech_Data to Data anyway
-    internal static readonly string ManagedDirectory = Path.Combine(BaseDirectory, IsMac ? "Data" : "BattleTech_Data", "Managed");
-    private static bool IsMac => File.Exists(Path.Combine(BaseDirectory, "Data", "Managed", "Assembly-CSharp.dll"));
+    // Unity 7 CoreCLR:
+    // BATTLETECH\Managed
+    internal static readonly string ManagedDirectory = ResolveManagedDirectory();
+
+    private static string ResolveManagedDirectory()
+    {
+        string[] candidates =
+        [
+            Path.Combine(BaseDirectory, "Managed"),
+            Path.Combine(BaseDirectory, "Data", "Managed"),
+            Path.Combine(BaseDirectory, "BattleTech_Data", "Managed")
+        ];
+        return System.Array.Find(candidates, d => File.Exists(Path.Combine(d, "Assembly-CSharp.dll")))
+            ?? candidates[candidates.Length - 1];
+    }
 
     internal static readonly string ModsDirectory = Path.Combine(BaseDirectory, "Mods");
     internal static readonly string ModTekDirectory = Path.Combine(ModsDirectory, "ModTek");

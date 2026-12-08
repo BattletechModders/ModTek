@@ -20,10 +20,15 @@ internal static class AssemblyUtils
         var name = assembly.GetName().Name;
         try
         {
-            // codebase points to the path of the loaded assembly
+            // actualPath points to the path of the loaded assembly (shimmed path if rewritten, otherwise Location)
             // location points to the path of the original assembly location
             // if shimmed, this can differ, see preloader fake assembly location setting
-            var codeBase = string.IsNullOrWhiteSpace(assembly.CodeBase) ? null : FileUtils.GetRelativePath(assembly.CodeBase);
+            string actualPath = null;
+            if (!assembly.IsDynamic)
+            {
+                var raw = assembly.GetLoadedLocation();
+                actualPath = string.IsNullOrWhiteSpace(raw) ? null : FileUtils.GetRelativePath(raw);
+            }
             var location = string.IsNullOrWhiteSpace(assembly.Location) ? null : FileUtils.GetRelativePath(assembly.Location);
 
             var formatted = "";
@@ -39,9 +44,9 @@ internal static class AssemblyUtils
                 }
                 formatted += location;
             }
-            if (codeBase != null && location != codeBase)
+            if (actualPath != null && location != actualPath)
             {
-                formatted += $" ({codeBase})";
+                formatted += $" ({actualPath})";
             }
             return formatted;
         }

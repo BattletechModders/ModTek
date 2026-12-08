@@ -7,32 +7,59 @@ on:
 jobs:
   build:
     uses: ./.github/workflows/mod-builder.yml
+    permissions:
+      contents: write
+      packages: read
+    secrets: inherit
     with:
       checkout-directory: 'ModTek'
       modtek-download-url: '' # don't download ModTek when ModTek is being built!
+      managed-refs-feed-url: ${{ vars.MANAGED_REFS_FEED_URL }}
+      managed-refs-package: ${{ vars.MANAGED_REFS_PACKAGE }}
       build-script: |
+        mkdir -p "$DIST_DIR"
         build_modtek() {
           btdir="$1"
           zipname="$2"
-          dotnet build --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir"
+          target="$3"
+          if [ "$target" = "u7" ]; then
+            # Skip net472-only examples/ModTemplate on u7 (uses Managed\Mono BCL).
+            for proj in \
+              ModTek.Preloader.Platform.CoreCLR10/ModTek.Preloader.Platform.CoreCLR10.csproj \
+              ModTek.Preloader.Platform.Mono472/ModTek.Preloader.Platform.Mono472.csproj \
+              ModTek.InjectorsTask/ModTek.InjectorsTask.csproj \
+              ModTekInjector/ModTekInjector.csproj \
+              ModTekSimpleInjector/ModTekSimpleInjector.csproj \
+              ModTek/ModTek.csproj; do
+              dotnet build "$proj" --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target"
+            done
+          else
+            dotnet build --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target"
+          fi
           cd "$btdir"
           rm -fr "BattleTech_Data/"
           find . -type f -printf "%m:%p\n"
           # set permissions and also check if files exist (chmod 644)
           chmod 755 run.sh
-          chmod 644 winhttp.dll
-          chmod 644 Mods/ModTek/lib/*.dll
+          chmod 644 winhttp.dll libbattlehinge.so libbattlehinge.dylib
+          chmod 644 Mods/ModTek/lib/*.dll Mods/ModTek/lib/mono472/*.dll Mods/ModTek/lib/mono472/fallback/*.dll Mods/ModTek/lib/coreclr10/*.dll
           7z a -tzip -mx9 "$DIST_DIR/$zipname" -ir!.
           cd -
-          dotnet clean --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir"
         }
-        
-        build_modtek "$BATTLETECH_DIR" "ModTek.zip"
+
+        build_modtek "$BATTLETECH_DIR" "ModTek.zip" "u2018"
+        if [ -d "$U6_BATTLETECH_DIR/BattleTech_Data/Managed" ]; then
+          # u2018 and u6 share the net472 intermediate outputs; clean before switching reference sets.
+          dotnet clean --configuration Release -p:BattleTechGameDir="$BATTLETECH_DIR" -p:ModTekTarget="u2018"
+          build_modtek "$U6_BATTLETECH_DIR" "ModTek-Unity6.zip" "u6"
+        fi
+        if [ -d "$U7_BATTLETECH_DIR/BattleTech_Data/Managed" ]; then
+          build_modtek "$U7_BATTLETECH_DIR" "ModTek-Unity7.zip" "u7"
+        fi
       release-notes: |
         > **Note**
-        > **ModTekInjector.exe was replaced by [UnityDoorstop](https://github.com/NeighTools/UnityDoorstop)**.
+        > **ModTekInjector.exe was replaced by [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge)**.
         > Injectors must not be run manually, that is now done by the `ModTekPreloader` automatically during the games startup.
-        
-        ModTek.zip contains the ModTek tools. Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
+
+        `ModTek.zip` targets retail (Unity 2018); `ModTek-Unity6.zip` targets Unity 6 (UCU); `ModTek-Unity7.zip` targets Unity 7 (UCU). Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
         See [Changes](https://github.com/BattletechModders/ModTek/blob/master/CHANGES.md) and [Readme](https://github.com/BattletechModders/ModTek/blob/master/README.md).
-    secrets: inherit

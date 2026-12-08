@@ -105,6 +105,9 @@ public static partial class ModTek
         try
         {
             Log.Main.Info?.Log("Applying ModTek harmony patches");
+            // Open the vanilla MDD before MDD_DB_PATH is redirected to the not yet created .modtek copy. Mono ran this
+            // static constructor when it JIT-compiled Start; CoreCLR runs it lazily, i.e. after the patches.
+            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(MetadataDatabase).TypeHandle);
             Harmony.CreateAndPatchAll(typeof(ModTek).Assembly, "io.github.mpstark.ModTek");
         }
         catch (Exception e)

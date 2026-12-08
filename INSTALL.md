@@ -4,7 +4,7 @@
 > **Note**
 > Verify the integrity of game files (Steam/GOG), to make sure you don't have old-style injected files lying around.
 > ModTek v3 or later does **not** have a `ModTekInjector.exe` anymore, and instead it uses 
-> [UnityDoorstop](https://github.com/BattletechModders/UnityDoorstop), which is based on hooking via libraries.
+> [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge), which is based on hooking via native libraries (configured via `doorstop_config.ini` for drop-in compatibility).
 > OS platforms (Windows, Linux, Mac) and game distribution platforms (Steam, GOG) are supported.
 
 
@@ -15,7 +15,7 @@
 Installation of ModTek is straightforward for Windows. You download the `ModTek.zip` file and extract it to the directory of the game.
 
 1. Download the [latest stable release from github](https://github.com/BattletechModders/ModTek/releases).
-1. Extract the contents of the zip as-is to `BATTLETECH/` so that the `Mods/` folder in the zip appears as `BATTLETECH/Mods/` and the [UnityDoorstop](https://github.com/NeighTools/UnityDoorstop) files (winhttp.dll etc..) appear directly under `BATTLETECH/`.
+1. Extract the contents of the zip as-is to `BATTLETECH/` so that the `Mods/` folder in the zip appears as `BATTLETECH/Mods/` and the [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) files (`winhttp.dll`, `doorstop_config.ini`, etc.) appear directly under `BATTLETECH/`.
 
 > **Note**
 > `BATTLETECH/` refers to the installation folder where `BattleTech.exe` can be found.
@@ -24,7 +24,7 @@ On game startup, ModTek decorates the version number found in the bottom left co
 
 ## Linux
 
-The Modtek zip also contains the UnityDoorstop script `run.sh` and the hooking libraries to run the game with.
+The ModTek zip also contains the BattleHinge script `run.sh` to run the game with.
 
 ### Steam on Linux
 
@@ -42,7 +42,7 @@ Launch options for Linux:
 
 GOG installs into `battletech/game/`. Extract the zip file into the same directory as the `Battletech` executable.
 
-Modify the `start.sh` script from GOG to execute the `run.sh` script supplied by ModTek/UnityDoorstop instead of `BattleTech`.
+Modify the `start.sh` script from GOG to execute the `run.sh` script supplied by ModTek/BattleHinge instead of `BattleTech`.
 
 > ```
 > #chmod +x "BattleTech"
@@ -52,7 +52,7 @@ Modify the `start.sh` script from GOG to execute the `run.sh` script supplied by
 
 ### Proton/Wine on Linux
 
-Using Proton or Wine is also supported, make sure the `winhttp.dll` from UnityDoorstop is loaded by setting the override to `native, builtin`.
+Using Proton or Wine is also supported, make sure the `winhttp.dll` from BattleHinge is loaded by setting the override to `native, builtin`.
 
 ### mono crash on Linux
 
@@ -88,7 +88,7 @@ codesign --remove-signature Battletech
 
 ### Steam on macOS
 
-After copying the ModTek folders you will need to configure both the Steam launcher and set the correct file permissions for run.sh. To do both you need to first open a Terminal window in the resources directory. Either launch Terminal and CD to the Resources directory you navigated to above or if you have configured Terminal keyboard shortcut service, use that to open a Terminal Window in the Resources directory. First you will need to set the correct permissions for the run.sh script required to load ModTek via Doorstop. 
+After copying the ModTek folders you will need to configure both the Steam launcher and set the correct file permissions for run.sh. To do both you need to first open a Terminal window in the resources directory. Either launch Terminal and CD to the Resources directory you navigated to above or if you have configured Terminal keyboard shortcut service, use that to open a Terminal Window in the Resources directory. First you will need to set the correct permissions for the run.sh script required to load ModTek via BattleHinge. 
 
 In Terminal type:
 > `chmod +x run.sh`
@@ -115,8 +115,8 @@ ModTek 0.7.6 or higher can be enabled or disabled from within the in-game mods m
 > **Warning**
 > You must restart the game to enable or disable an external ModTek!
 
-## What is UnityDoorstop and what those files like winhttp.dll
+## What is BattleHinge and what are those files like winhttp.dll
 
-[Unity DoorStop](https://github.com/NeighTools/UnityDoorstop) provides a set of files that trick Unity into loading ModTek, but without modifying the game files.
+[BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) provides a set of files that load ModTek across Unity Mono and Unity 7 CoreCLR without modifying the game files.
 The old way was asking the user to run a `ModTekInjector.exe` manually, which modified the game so it loaded ModTek.
-In cases of updates, the old way required the user to "verify" the game files and re-install mods, but using UnityDoorstop this is not necessary anymore.
+In cases of updates, the old way required the user to "verify" the game files and re-install mods, but using BattleHinge this is not necessary anymore. Configuration still uses `doorstop_config.ini` for drop-in compatibility.

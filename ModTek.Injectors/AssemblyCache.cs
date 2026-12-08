@@ -1,8 +1,9 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using ModTek.Common;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 using Mono.Cecil;
@@ -12,6 +13,16 @@ namespace ModTek.Injectors;
 class AssemblyCache : IAssemblyResolver
 {
     private readonly Dictionary<string, AssemblyBag> _assemblies = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AssemblyCandidate> _assemblyCandidates;
+
+    internal AssemblyCache(AssemblyDirectoryLayout directoryLayout, IReadOnlyCollection<string> alreadyLoadedAssemblies)
+    {
+        if (directoryLayout == null)
+        {
+            throw new ArgumentNullException(nameof(directoryLayout));
+        }
+        _assemblyCandidates = GatherAssemblyCandidates(directoryLayout, alreadyLoadedAssemblies);
+    }
 
     public AssemblyDefinition Resolve(AssemblyNameReference name)
     {
@@ -27,7 +38,7 @@ class AssemblyCache : IAssemblyResolver
         var assemblyName = reference.Name;
         if (!_assemblies.TryGetValue(assemblyName, out var assemblyBag))
         {
-            if (!s_assemblyCandidates.TryGetValue(assemblyName, out var assemblyCandidate))
+            if (!_assemblyCandidates.TryGetValue(assemblyName, out var assemblyCandidate))
             {
                 throw new AssemblyResolutionException(reference);
             }
@@ -48,41 +59,30 @@ class AssemblyCache : IAssemblyResolver
         return assemblyBag.Definition;
     }
 
-    private static readonly Dictionary<string, AssemblyCandidate> s_assemblyCandidates = GatherAssemblyCandidates();
-    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates()
+    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(
+        AssemblyDirectoryLayout directoryLayout,
+        IReadOnlyCollection<string> alreadyLoadedAssemblies
+    )
     {
         var candidates = new Dictionary<string, AssemblyCandidate>(StringComparer.Ordinal);
-        // this represents the loaded assemblies from the Managed directory when the injectors run
-        string[] alreadyLoadedAssemblies =
-        [
-            "mscorlib", "System", "System.Core", "Mono.Security"
-        ];
-        string[] searchDirectories =
-        [
-            Paths.AssembliesOverrideDirectory,
-            Paths.ModTekLibDirectory, // this is not allowed to be patched!
-            Paths.ManagedDirectory,
-        ];
-        foreach (var searchDirectory in searchDirectories)
+        // Assemblies already loaded in the host runtime before injectors run (captured from the root AppDomain on Mono
+        // before entering ModTekInjectorsDomain) cannot be replaced by saving modified copies later.
+        var loaded = new HashSet<string>(alreadyLoadedAssemblies ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        foreach (var searchDirectory in directoryLayout.SearchDirectories)
         {
             if (!Directory.Exists(searchDirectory))
             {
                 continue;
             }
+            var isReadOnlyDirectory = directoryLayout.IsReadOnlyDirectory(searchDirectory);
             foreach (var file in Directory.GetFiles(searchDirectory, "*.dll"))
             {
-                var name = Path.GetFileNameWithoutExtension(file);
-                // fix wrong dll name
-                if (name == "Dapper.Unity")
-                {
-                    name = "Dapper";
-                }
+                var name = AssemblyDirectoryLayout.NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
                 if (candidates.ContainsKey(name))
                 {
                     continue;
                 }
-                var isReadOnly = alreadyLoadedAssemblies.Contains(name)
-                                 || ReferenceEquals(Paths.ModTekLibDirectory, searchDirectory);
+                var isReadOnly = isReadOnlyDirectory || loaded.Contains(name);
                 candidates[name] = new AssemblyCandidate(file, isReadOnly);
             }
         }

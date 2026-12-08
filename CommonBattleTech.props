@@ -3,15 +3,33 @@
   <Import Project=".\CommonBase.props" />
 
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <ModTekTarget Condition="'$(ModTekTarget)' == ''">u2018</ModTekTarget>
+    <TargetFramework Condition="'$(ModTekTarget)' != 'u7'">net472</TargetFramework>
+    <TargetFramework Condition="'$(ModTekTarget)' == 'u7'">net10.0</TargetFramework>
+    <DefineConstants Condition="'$(ModTekTarget)' == 'u2018'">$(DefineConstants);MODTEK_UNITY2018</DefineConstants>
+    <DefineConstants Condition="'$(ModTekTarget)' == 'u6'">$(DefineConstants);MODTEK_UNITY6</DefineConstants>
+    <DefineConstants Condition="'$(ModTekTarget)' == 'u7'">$(DefineConstants);MODTEK_UNITY7</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(ModTekTarget)' != 'u7'">
     <AssemblySearchPaths>
       {HintPathFromItem};
+      $(BattleTechGameDir)\BattleTech_Data\Managed
+    </AssemblySearchPaths>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+  </PropertyGroup>
+
+  <!-- Unity 7 runs on .NET 10 CoreCLR, whose targeting pack matches the runtime BCL. -->
+  <PropertyGroup Condition="'$(ModTekTarget)' == 'u7'">
+    <AssemblySearchPaths>
+      {HintPathFromItem};
+      {RawFileName};
+      {TargetFrameworkDirectory};
       $(BattleTechGameDir)\BattleTech_Data\Managed
     </AssemblySearchPaths>
     <NoWarn>CS0436,MSB3245</NoWarn>
     <!-- CS0436: The type 'IgnoresAccessChecksToAttribute' ... conflicts with the imported type -->
     <!-- MSB3245: Could not locate the assembly "System.IO.Compression.FileSystem" -->
-    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,7 +39,7 @@
   </ItemGroup>
 
   <!-- DisableImplicitFrameworkReferences -->
-  <ItemGroup>
+  <ItemGroup Condition="'$(ModTekTarget)' != 'u7'">
     <Reference Include="mscorlib">
       <Private>False</Private>
     </Reference>

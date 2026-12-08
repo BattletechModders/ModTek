@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ModTek.Preloader" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.Mono472" />
+    <InternalsVisibleTo Include="ModTek.Preloader.Platform.CoreCLR10" />
     <InternalsVisibleTo Include="ModTek.InjectorsTask" />
   </ItemGroup>
 
