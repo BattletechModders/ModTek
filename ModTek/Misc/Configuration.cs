@@ -80,6 +80,11 @@ internal class Configuration
     internal bool MinimalLastConfig = true;
 
     [JsonProperty]
+    internal const string HarmonyCoreClrInliningFix_Description = "On .NET CoreCLR, pre-disables JIT inlining on declarative [HarmonyPatch] targets before mod Init and surgically rebuilds callers patched before their callees.";
+    [JsonProperty]
+    internal bool HarmonyCoreClrInliningFix = true;
+
+    [JsonProperty]
     internal LoggingSettings Logging = new();
 
     [JsonIgnore]
