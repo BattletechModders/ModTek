@@ -1,5 +1,7 @@
 # Private managed reference packages
 
+> **INFO**: Currently not applicable to https://github.com/BattletechModders/ModTek as main development for Unity 6 and Unity 7 happens at https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek. `BattletechModders/ModTek` still uses the archive-based CI/CD pipeline (`MANAGED_ARCHIVE_URL` / `MANAGED_ARCHIVE_PW`).
+
 CI pins the existing private `battletech-ucu7-managedrefs` package at `1.0.2`.
 It contains three compile-only reference sets: Unity 7 under `ref/net10.0`,
 retail under `references/retail`, and UCU Unity 6 under `references/ucu6`.
