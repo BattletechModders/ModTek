@@ -33,6 +33,7 @@ internal class WrapperClassBuilder
     private static long uniqueCounter;
 
     private readonly TypeBuilder _type;
+    private readonly List<TypeBuilder> _enclosingTypes = new(); // outermost first, _type last
     private WrapperClassBuilder(Type originalType)
     {
         if (!originalType.IsClass)
@@ -90,6 +91,7 @@ internal class WrapperClassBuilder
                         TypeAttributes.NestedPublic | TypeAttributes.Abstract | TypeAttributes.Sealed
                     );
                 }
+                _enclosingTypes.Add(typeBuilder);
             }
         }
 
@@ -144,7 +146,12 @@ internal class WrapperClassBuilder
     }
     private Type Build()
     {
-        var type = _type.CreateType();
+        // an enclosing type has to be created before the types nested in it
+        Type type = null;
+        foreach (var builder in _enclosingTypes)
+        {
+            type = builder.CreateType();
+        }
         type.Assembly.SetMonoCorlibInternal(true); // mono alternative for IgnoresAccessChecksToAttribute
         return type;
     }
