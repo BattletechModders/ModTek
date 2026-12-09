@@ -16,6 +16,7 @@ Directory.Build.props
 .vs/
 .vscode/settings.json
 .kilo
+/BattleHinge
 
 # Build results
 [Aa]rtifacts/
