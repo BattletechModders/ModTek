@@ -12,16 +12,15 @@ namespace ModTek.Injectors;
 
 class AssemblyCache : IAssemblyResolver
 {
+    private static readonly string NormalizedModTekLibDirectory = NormalizeDirectory(Paths.ModTekLibDirectory);
+    private static readonly string NormalizedManagedDirectory = NormalizeDirectory(Paths.ManagedDirectory);
+    private static readonly string NormalizedCoreClrRuntimeDirectory = ResolveCoreClrRuntimeDirectory();
     private readonly Dictionary<string, AssemblyBag> _assemblies = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AssemblyCandidate> _assemblyCandidates;
 
-    internal AssemblyCache(AssemblyDirectoryLayout directoryLayout, IReadOnlyCollection<string> alreadyLoadedAssemblies)
+    internal AssemblyCache(IReadOnlyCollection<string> alreadyLoadedAssemblies)
     {
-        if (directoryLayout == null)
-        {
-            throw new ArgumentNullException(nameof(directoryLayout));
-        }
-        _assemblyCandidates = GatherAssemblyCandidates(directoryLayout, alreadyLoadedAssemblies);
+        _assemblyCandidates = GatherAssemblyCandidates(alreadyLoadedAssemblies);
     }
 
     public AssemblyDefinition Resolve(AssemblyNameReference name)
@@ -59,25 +58,22 @@ class AssemblyCache : IAssemblyResolver
         return assemblyBag.Definition;
     }
 
-    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(
-        AssemblyDirectoryLayout directoryLayout,
-        IReadOnlyCollection<string> alreadyLoadedAssemblies
-    )
+    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(IReadOnlyCollection<string> alreadyLoadedAssemblies)
     {
         var candidates = new Dictionary<string, AssemblyCandidate>(StringComparer.Ordinal);
         // Assemblies already loaded in the host runtime before injectors run (captured from the root AppDomain on Mono
         // before entering ModTekInjectorsDomain) cannot be replaced by saving modified copies later.
         var loaded = new HashSet<string>(alreadyLoadedAssemblies ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-        foreach (var searchDirectory in directoryLayout.SearchDirectories)
+        foreach (var searchDirectory in AssemblyDirectoryLayout.Instance.SearchDirectories)
         {
             if (!Directory.Exists(searchDirectory))
             {
                 continue;
             }
-            var isReadOnlyDirectory = directoryLayout.IsReadOnlyDirectory(searchDirectory);
+            var isReadOnlyDirectory = IsReadOnlyDirectory(searchDirectory);
             foreach (var file in Directory.GetFiles(searchDirectory, "*.dll"))
             {
-                var name = AssemblyDirectoryLayout.NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
+                var name = NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
                 if (candidates.ContainsKey(name))
                 {
                     continue;
@@ -89,6 +85,37 @@ class AssemblyCache : IAssemblyResolver
         return candidates;
     }
     private record AssemblyCandidate(string Path, bool IsReadOnly);
+
+    private static bool IsReadOnlyDirectory(string directory)
+    {
+        var normalized = NormalizeDirectory(directory);
+        return string.Equals(normalized, NormalizedModTekLibDirectory, StringComparison.OrdinalIgnoreCase)
+            || normalized.StartsWith(NormalizedModTekLibDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(normalized, NormalizedCoreClrRuntimeDirectory, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ResolveCoreClrRuntimeDirectory()
+    {
+        var location = typeof(object).Assembly.Location;
+        if (string.IsNullOrEmpty(location))
+        {
+            return null;
+        }
+        var directory = NormalizeDirectory(Path.GetDirectoryName(location));
+        // On Mono, typeof(object).Assembly is mscorlib.dll in Managed, which must remain modifiable.
+        return string.Equals(directory, NormalizedManagedDirectory, StringComparison.OrdinalIgnoreCase) ? null : directory;
+    }
+
+    private static string NormalizeAssemblyName(string fileNameWithoutExtension)
+    {
+        // fix wrong dll name
+        return fileNameWithoutExtension == "Dapper.Unity" ? "Dapper" : fileNameWithoutExtension;
+    }
+
+    private static string NormalizeDirectory(string directory)
+    {
+        return Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+    }
 
     internal void SaveAssembliesToDisk()
     {

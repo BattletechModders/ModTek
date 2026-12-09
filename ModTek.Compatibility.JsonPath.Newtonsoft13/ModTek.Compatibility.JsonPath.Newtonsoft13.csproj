@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\CommonNetStandard.props" />
+
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModTekLibDir)" />
+    <!-- UCU targets use the bundled Newtonsoft 13; it belongs next to their target-only dependencies. -->
+    <Copy SourceFiles="$(PkgNewtonsoft_Json)\lib\netstandard2.0\Newtonsoft.Json.dll" DestinationFolder="$(ModTekTargetLibDir)" Condition="'$(ModTekTarget)' == 'u6' Or '$(ModTekTarget)' == 'u7'" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Krafs.Publicizer" />
+    <PackageReference Include="Newtonsoft.Json" ExcludeAssets="runtime" GeneratePathProperty="true" />
+    <Publicize Include="Newtonsoft.Json" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
+    <ProjectReference Include="..\ModTek.Compatibility\ModTek.Compatibility.csproj" Private="false" ExcludeAssets="all" />
+  </ItemGroup>
+</Project>

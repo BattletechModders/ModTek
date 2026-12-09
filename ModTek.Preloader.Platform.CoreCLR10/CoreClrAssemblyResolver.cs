@@ -3,23 +3,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Runtime.InteropServices;
+using ModTek.Common;
 
 namespace ModTek.Preloader;
 
-// Makes the preloader's own dependencies load from the coreclr10 directory on CoreCLR, and keeps track
-// of assemblies the preloader loaded so later requests get the already-preloaded instance.
+// Resolving is a fallback after CoreCLR probing. Preserve already-preloaded assembly identities.
 internal sealed class CoreClrAssemblyResolver
 {
     private readonly Dictionary<string, Assembly> _preloadedAssemblies = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string _coreClrLibDirectory;
-    private readonly string _libDirectory;
     private bool _installed;
-
-    internal CoreClrAssemblyResolver(string coreClrLibDirectory, string libDirectory)
-    {
-        _coreClrLibDirectory = coreClrLibDirectory;
-        _libDirectory = libDirectory;
-    }
 
     internal void Install()
     {
@@ -45,9 +38,7 @@ internal sealed class CoreClrAssemblyResolver
     {
         return string.Equals(name, "netstandard", StringComparison.OrdinalIgnoreCase)
             || string.Equals(name, "mscorlib", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, "System", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase);
+            || File.Exists(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), name + ".dll"));
     }
 
     private Assembly Resolve(AssemblyLoadContext context, AssemblyName assemblyName)
@@ -63,23 +54,11 @@ internal sealed class CoreClrAssemblyResolver
             return preloaded;
         }
 
-        // the coreclr10 variants must always win over anything in the lib directory or the Managed directory
-        var path = Path.Combine(_coreClrLibDirectory, name + ".dll");
-        if (File.Exists(path))
+        if (IsBclAssembly(name))
         {
-            return context.LoadFromAssemblyPath(path);
+            return null;
         }
-
-        // never shadow CoreCLR's own BCL with Mono472 facades/shims from lib (e.g. netstandard, System.ValueTuple)
-        if (!IsBclAssembly(name))
-        {
-            path = Path.Combine(_libDirectory, name + ".dll");
-            if (File.Exists(path))
-            {
-                return context.LoadFromAssemblyPath(path);
-            }
-        }
-
-        return null;
+        var path = AssemblyDirectoryLayout.Instance.FindAssembly(name);
+        return path == null ? null : context.LoadFromAssemblyPath(path);
     }
 }

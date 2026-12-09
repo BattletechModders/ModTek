@@ -9,6 +9,8 @@
     <PackageVersion Include="GitVersion.MsBuild" Version="7.0.1" />
     <PackageVersion Include="PolySharp" Version="1.17.1" />
     <PackageVersion Include="HarmonyX" Version="2.16.1" />
+    <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
     <PackageVersion Include="MonoMod.RuntimeDetour" Version="25.3.6" /> <!-- patch RuntimeDetour to a newer version than HarmonyX provides -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.2" />
   </ItemGroup>
 </Project>

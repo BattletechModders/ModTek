@@ -4,16 +4,18 @@
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
       <LibFiles Include="$(OutDir)*.dll" />
-      <BootstrapperFiles Include="run.sh;doorstop_config.ini" />
+      <BootstrapperFiles Include="run.sh;battlehinge_config.ini" />
     </ItemGroup>
     <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekLibDir)" />
+    <!-- Compile-time reference for mods; runtime resolves the target-specific lib/<target>/0Harmony.dll first. -->
+    <Copy SourceFiles="$(PkgHarmonyX)\lib\net452\0Harmony.dll" DestinationFolder="$(ModTekLibDir)" />
     <Copy SourceFiles="@(BootstrapperFiles)" DestinationFolder="$(BattleTechGameDir)\" />
     <MakeDir Directories="$(BattleTechGameDir)\Mods\ModTek\AssembliesOverride" />
   </Target>
 
   <Target Name="BattleHingeDownloadAndInstall" BeforeTargets="CopyFilesToGame" Condition="!Exists('$(BattleHingeIntDir)\win-x64\winhttp.dll') Or !Exists('$(BattleTechGameDir)\winhttp.dll') Or !Exists('$(BattleTechGameDir)\libbattlehinge.so') Or !Exists('$(BattleTechGameDir)\libbattlehinge.dylib')">
     <PropertyGroup>
-      <BattleHingeVersion>0.1.1</BattleHingeVersion>
+      <BattleHingeVersion>0.4.0</BattleHingeVersion>
       <BattleHingeUrl>https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge/releases/download/v$(BattleHingeVersion)/battlehinge_all_$(BattleHingeVersion).zip</BattleHingeUrl>
       <BattleHingeIntDir>$(MSBuildProjectExtensionsPath)\battlehinge\$(BattleHingeVersion)</BattleHingeIntDir>
     </PropertyGroup>
@@ -36,10 +38,7 @@
     <PackageReference Include="HarmonyX">
       <PrivateAssets>All</PrivateAssets>
       <ExcludeAssets>runtime</ExcludeAssets>
-    </PackageReference>
-    <PackageReference Include="MonoMod.RuntimeDetour">
-      <PrivateAssets>All</PrivateAssets>
-      <ExcludeAssets>runtime</ExcludeAssets>
+      <GeneratePathProperty>true</GeneratePathProperty>
     </PackageReference>
     <!-- we only care about Mono.Cecil but HarmonyX pins the version -->
     <Reference Include="Mono.Cecil">

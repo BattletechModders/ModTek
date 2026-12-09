@@ -1,15 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\CommonCoreCLR10.props" />
+  <Import Project="..\CommonCoreCLR.props" />
 
   <PropertyGroup>
     <RootNamespace>ModTek.Preloader</RootNamespace>
   </PropertyGroup>
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
+    <!-- CoreCLR preloader itself is shared; only target/runtime dependencies (HarmonyX/MonoMod net10 variants) belong in lib/<target>. -->
+    <!-- Shared netstandard dependencies (Mono.Cecil) are staged by ModTek.Injectors into lib/. -->
     <ItemGroup>
-      <LibFiles Include="$(OutDir)*.dll" />
+      <LibFiles Include="$(OutDir)*.dll" Exclude="$(OutDir)$(TargetFileName);$(OutDir)Mono.Cecil*.dll;$(OutDir)netstandard.dll" />
     </ItemGroup>
-    <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekCoreClrLibDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModTekLibDir)" />
+    <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekTargetLibDir)" Condition="'$(ModTekTarget)' == 'u7'" />
   </Target>
 
   <ItemGroup>
@@ -20,7 +23,7 @@
     <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Preloader\ModTek.Preloader.csproj" Private="false" ExcludeAssets="all" />
-    <!-- building the CoreCLR platform should also (re)build the Harmony shims that get copied next to it -->
+    <!-- building the CoreCLR preloader should also (re)build the Harmony shims that get copied next to it -->
     <ProjectReference Include="..\HarmonyXInterop\Harmony109Interop\Harmony109Interop.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <ProjectReference Include="..\HarmonyXInterop\Harmony12Interop\Harmony12Interop.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>

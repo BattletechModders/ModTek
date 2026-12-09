@@ -1,6 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <Import Project="..\CommonNetStandard.props" />
 
+  <PropertyGroup>
+    <!-- Stage shared netstandard package dependencies (Mono.Cecil) into shared lib/; target folders must not duplicate them. -->
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
       <LibFiles Include="$(OutDir)*.dll" />
@@ -20,13 +25,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- we only care about Mono.Cecil but HarmonyX pins the version -->
-    <PackageReference Include="HarmonyX">
-      <PrivateAssets>All</PrivateAssets>
-      <ExcludeAssets>runtime</ExcludeAssets>
-    </PackageReference>
-    <Reference Include="Mono.Cecil">
-      <Private>False</Private>
-    </Reference>
+    <PackageReference Include="Mono.Cecil" />
   </ItemGroup>
 </Project>

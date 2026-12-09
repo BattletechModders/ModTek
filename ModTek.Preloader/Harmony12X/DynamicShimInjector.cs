@@ -1,10 +1,8 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using ModTek.Common.Globals;
+using ModTek.Common;
 using ModTek.Common.Utils;
-using ModTek.Preloader.Loader;
 using Mono.Cecil;
 
 namespace ModTek.Preloader.Harmony12X;
@@ -29,15 +27,14 @@ internal class DynamicShimInjector
         Logger.Main.Log("Setting up HarmonyX interoperability");
         addIgnoresAccessChecks = platform.EnforcesAccessChecks;
 
-        Logger.Main.Log($"Preloading supported Harmony12X assemblies from `{FileUtils.GetRelativePath(Paths.ModTekLibDirectory)}`.");
+        Logger.Main.Log("Preloading supported Harmony12X assemblies from the assembly search paths.");
         foreach (var harmonyVersion in HarmonyVersion.SupportedVersions)
         {
-            // prefer the runtime-specific variant when there is one (0Harmony); the Harmony 1.x shims only exist in lib
-            var platformFile = Path.Combine(platform.DirectoryLayout.PlatformLibDirectory, $"{harmonyVersion.Name}.dll");
-            var file = File.Exists(platformFile)
-                ? platformFile
-                : Path.Combine(Paths.ModTekLibDirectory, $"{harmonyVersion.Name}.dll");
-            Logger.Main.Log($"\t{Path.GetFileName(file)}");
+            var file = AssemblyDirectoryLayout.Instance.SearchDirectories
+                .Select(directory => Path.Combine(directory, $"{harmonyVersion.Name}.dll"))
+                .FirstOrDefault(File.Exists)
+                ?? throw new FileNotFoundException($"Could not find Harmony assembly {harmonyVersion.Name}.dll in the assembly search paths.");
+            Logger.Main.Log($"\t{FileUtils.GetRelativePath(file)}");
             var assembly = platform.LoadIntoDefaultContext(file, applyShim: false);
             if (!harmonyVersion.IsMatch(assembly.GetName().Version))
             {
@@ -45,7 +42,7 @@ internal class DynamicShimInjector
             }
         }
 
-        cache = new ShimCacheManifest(platform, this);
+        cache = new ShimCacheManifest(this);
     }
 
     // The shim step for one mod assembly: relinks old Harmony references and, where the runtime enforces access checks,

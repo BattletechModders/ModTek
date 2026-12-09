@@ -43,8 +43,8 @@ internal class Runner : IDisposable
     private readonly IInjectorAssemblyLoader _assemblyLoader;
     private Runner(IInjectorAssemblyLoader assemblyLoader)
     {
-        _assemblyCache = new AssemblyCache(assemblyLoader.DirectoryLayout, assemblyLoader.AlreadyLoadedAssemblies);
-        _injectionCacheManifest = new InjectionCacheManifest(assemblyLoader.DirectoryLayout);
+        _assemblyCache = new AssemblyCache(assemblyLoader.AlreadyLoadedAssemblies);
+        _injectionCacheManifest = new InjectionCacheManifest();
         _assemblyLoader = assemblyLoader;
     }
 

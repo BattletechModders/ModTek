@@ -3,33 +3,35 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using ModTek.Common;
 using ModTek.Common.Utils;
 using ModTek.Preloader.Harmony12X;
 
 namespace ModTek.Preloader;
 
-// Runtime adapter for Unity Mono targeting the .NET Framework 4.7.2 API (mono472).
+// Runtime adapter for Unity Mono.
 internal class Mono472Platform : IPreloaderPlatform
 {
-    private readonly string _mono472Directory;
-    private readonly string _libDirectory;
     private DynamicShimInjector _shimInjector;
 
-    internal Mono472Platform(string mono472Directory, string libDirectory)
+    internal static void Run()
     {
-        _mono472Directory = mono472Directory;
-        _libDirectory = libDirectory;
-        DirectoryLayout = AssemblyDirectoryLayout.ForMono472(mono472Directory);
+        new Mono472AssemblyResolver().Install();
+        RunCore();
     }
 
-    public AssemblyDirectoryLayout DirectoryLayout { get; }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RunCore()
+    {
+        Loader.Preloader.Run(new Mono472Platform());
+    }
 
     public bool EnforcesAccessChecks => false;
 
     public void RunInjectors()
     {
-        InjectorsAppDomain.Run(_mono472Directory, _libDirectory);
+        InjectorsAppDomain.Run();
     }
 
     public void RegisterShimPatches(DynamicShimInjector shimInjector)

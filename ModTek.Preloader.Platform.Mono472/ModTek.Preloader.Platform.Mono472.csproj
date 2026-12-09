@@ -7,17 +7,20 @@
   </PropertyGroup>
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
+    <!-- Mono preloader itself is shared; only target/runtime dependencies (HarmonyX/MonoMod net472 variants) belong in lib/<target>. -->
+    <!-- Shared netstandard dependencies (Mono.Cecil) are staged by ModTek.Injectors into lib/. -->
     <ItemGroup>
-      <LibFiles Include="$(OutDir)*.dll" />
+      <LibFiles Include="$(OutDir)*.dll" Exclude="$(OutDir)$(TargetFileName);$(OutDir)Mono.Cecil*.dll;$(OutDir)netstandard.dll" />
     </ItemGroup>
-    <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekMonoLibDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModTekLibDir)" />
+    <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekTargetLibDir)" Condition="'$(ModTekTarget)' == 'u2018' Or '$(ModTekTarget)' == 'u6'" />
   </Target>
 
   <!-- Unity Mono needs the netstandard facade in its DLL search path without shadowing newer Unity 6+ netstandard.dll -->
-  <Target Name="NetStandardFetch" BeforeTargets="ResolveReferences" Condition="!Exists('$(ModTekMonoLibDir)fallback\netstandard.dll')">
+  <Target Name="NetStandardFetch" BeforeTargets="ResolveReferences" Condition="'$(ModTekTarget)' == 'u2018' And !Exists('$(ModTekLibDir)u2018\preloader-facades\netstandard.dll')">
     <DownloadFile
       SourceUrl="https://github.com/BattletechModders/MonoLibs/raw/refs/heads/main/unityjit/Facades/netstandard.dll"
-      DestinationFolder="$(ModTekMonoLibDir)fallback\" />
+      DestinationFolder="$(ModTekLibDir)u2018\preloader-facades\" />
   </Target>
 
   <ItemGroup>
@@ -28,7 +31,7 @@
     <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Preloader\ModTek.Preloader.csproj" Private="false" ExcludeAssets="all" />
-    <!-- building the framework platform should also (re)build the Harmony shims that get copied next to it -->
+    <!-- building the Mono preloader should also (re)build the Harmony shims that get copied next to it -->
     <ProjectReference Include="..\HarmonyXInterop\Harmony109Interop\Harmony109Interop.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\HarmonyXInterop\Harmony12Interop\Harmony12Interop.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\HarmonyXInterop\HarmonyXInterop\HarmonyXInterop.csproj" Private="false" ExcludeAssets="all" />

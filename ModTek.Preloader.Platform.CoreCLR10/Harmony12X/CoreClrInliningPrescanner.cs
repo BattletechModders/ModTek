@@ -13,7 +13,7 @@ using MonoMod.Core.Platforms;
 
 namespace ModTek.Preloader.Harmony12X;
 
-// Scans ModTek.dll and mod DLLs under Mods/ metadata-only during CoreCLR10 preloading,
+// Scans ModTek.dll and mod DLLs under Mods/ metadata-only during CoreCLR preloading,
 // then calls MonoMod's PlatformTriple.TryDisableInlining on declarative [HarmonyPatch] targets
 // as soon as their declaring assemblies load (before RyuJIT can inline them).
 internal static class CoreClrInliningPrescanner

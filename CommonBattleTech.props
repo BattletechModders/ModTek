@@ -1,53 +1,40 @@
-﻿<!-- includes references to BT, Unity and only System dlls provided there -->
+<!-- Includes references to BT, Unity and only System DLLs provided there. -->
 <Project>
+  <!-- shared -->
   <Import Project=".\CommonBase.props" />
 
   <PropertyGroup>
-    <ModTekTarget Condition="'$(ModTekTarget)' == ''">u2018</ModTekTarget>
-    <TargetFramework Condition="'$(ModTekTarget)' != 'u7'">net472</TargetFramework>
-    <TargetFramework Condition="'$(ModTekTarget)' == 'u7'">net10.0</TargetFramework>
-    <DefineConstants Condition="'$(ModTekTarget)' == 'u2018'">$(DefineConstants);MODTEK_UNITY2018</DefineConstants>
-    <DefineConstants Condition="'$(ModTekTarget)' == 'u6'">$(DefineConstants);MODTEK_UNITY6</DefineConstants>
-    <DefineConstants Condition="'$(ModTekTarget)' == 'u7'">$(DefineConstants);MODTEK_UNITY7</DefineConstants>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(ModTekTarget)' != 'u7'">
-    <AssemblySearchPaths>
-      {HintPathFromItem};
-      $(BattleTechGameDir)\BattleTech_Data\Managed
-    </AssemblySearchPaths>
+    <!-- Shared binaries compile against the retail game assemblies for every target. -->
+    <ModTekSharedManagedDir>$(BattleTechGameDir)\BattleTech_Data\Managed</ModTekSharedManagedDir>
+    <AssemblySearchPaths>{HintPathFromItem};$(ModTekSharedManagedDir)</AssemblySearchPaths>
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
-  </PropertyGroup>
-
-  <!-- Unity 7 runs on .NET 10 CoreCLR, whose targeting pack matches the runtime BCL. -->
-  <PropertyGroup Condition="'$(ModTekTarget)' == 'u7'">
-    <AssemblySearchPaths>
-      {HintPathFromItem};
-      {RawFileName};
-      {TargetFrameworkDirectory};
-      $(BattleTechGameDir)\BattleTech_Data\Managed
-    </AssemblySearchPaths>
-    <NoWarn>CS0436,MSB3245</NoWarn>
-    <!-- CS0436: The type 'IgnoresAccessChecksToAttribute' ... conflicts with the imported type -->
-    <!-- MSB3245: Could not locate the assembly "System.IO.Compression.FileSystem" -->
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="GitVersion.MsBuild">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
+    <Reference Include="mscorlib;System;System.Core">
+      <Private>False</Private>
+    </Reference>
   </ItemGroup>
 
-  <!-- DisableImplicitFrameworkReferences -->
-  <ItemGroup Condition="'$(ModTekTarget)' != 'u7'">
-    <Reference Include="mscorlib">
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="System">
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="System.Core">
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
+  <!-- u2018 -->
+  <PropertyGroup Condition="'$(ModTekTarget)' == 'u2018'">
+    <TargetFramework>net472</TargetFramework>
+  </PropertyGroup>
+
+  <!-- u6 -->
+  <PropertyGroup Condition="'$(ModTekTarget)' == 'u6'">
+    <TargetFramework>net472</TargetFramework>
+  </PropertyGroup>
+
+  <!-- u7 -->
+  <PropertyGroup Condition="'$(ModTekTarget)' == 'u7'">
+    <TargetFramework>net10.0</TargetFramework>
+    <ModTekUnity7RuntimeDir>$(BattleTechGameDir)\BattleTech_Data\CoreCLR</ModTekUnity7RuntimeDir>
+    <AssemblySearchPaths>$(AssemblySearchPaths);$(BattleTechGameDir)\BattleTech_Data\Managed;$(ModTekUnity7RuntimeDir)</AssemblySearchPaths>
+    <!-- CS0436: IgnoresAccessChecksToAttribute conflicts with an imported type. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
 </Project>

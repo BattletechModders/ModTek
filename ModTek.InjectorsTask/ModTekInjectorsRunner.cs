@@ -55,59 +55,31 @@ public class ModTekInjectorsRunner : Task
 
     private void ExecuteInternal()
     {
-        var executingAssembly = Assembly.GetExecutingAssembly();
-        var applicationDirectory = Path.GetDirectoryName(executingAssembly.Location)!;
-        var isCoreClr = Environment.Version.Major >= 5;
-        var platformSubdir = isCoreClr ? "coreclr10" : "mono472";
-        var platformDirectory = Path.Combine(applicationDirectory, platformSubdir);
-        var directoryLayout = isCoreClr
-            ? AssemblyDirectoryLayout.ForCoreClr10(platformDirectory)
-            : AssemblyDirectoryLayout.ForMono472(platformDirectory);
-
-        // works on .NET 10 (transparently uses AssemblyLoadContext) and .NET Framework 4.7.2
+        // Injectors and their dependencies target .NET Standard 2.0 so the same injector
+        // can run in this MSBuild host and in the game's isolated injector context.
         var currentDomain = AppDomain.CurrentDomain;
-        currentDomain.AssemblyResolve += (_, args) =>
+        ResolveEventHandler resolver = (_, args) =>
         {
-            // RequestingAssembly can be null for dynamic/unattributed loads; skip empty names cleanly
-            var requestingName = args.RequestingAssembly?.FullName;
-            var resolvingName = new AssemblyName(args.Name);
-            var name = resolvingName.Name;
-            if (string.IsNullOrEmpty(name))
+            var assembly = InjectorAssemblyResolver.Resolve(_, args);
+            if (assembly != null)
             {
-                return null;
+                Log.LogMessage($"Resolved assembly {assembly.Location} for {args.RequestingAssembly?.FullName}");
             }
-
-            // sometimes assemblies loaded without a public token can't resolve against requests that require a public token
-            // so lets compare only the name
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies().Where(a => name == a.GetName().Name))
+            else
             {
-                Log.LogMessage($"Returning already loaded assembly {assembly.Location} for {requestingName}");
-                return assembly;
+                Log.LogWarning($"Could not find assembly {new AssemblyName(args.Name).Name} for {args.RequestingAssembly?.FullName}");
             }
-
-            // prefer runtime-specific platform dependencies (Mono.Cecil, Harmony, MonoMod live under mono472/ or coreclr10/)
-            var platformPath = Path.Combine(platformDirectory, name + ".dll");
-            if (File.Exists(platformPath))
-            {
-                Log.LogMessage($"Loading assembly {platformPath} for {requestingName}");
-                return Assembly.LoadFrom(platformPath);
-            }
-
-            // if we can provide the missing dll from shared lib/, return it
-            var path = Path.Combine(applicationDirectory, name + ".dll");
-            if (File.Exists(path))
-            {
-                Log.LogMessage($"Loading assembly {path} for {requestingName}");
-                var assembly = Assembly.LoadFrom(path);
-                return assembly;
-            }
-
-            // not good
-            Log.LogWarning($"Could not find assembly {name} for {requestingName}");
-            return null;
+            return assembly;
         };
-
-        Runner.Run(new MsBuildInjectorAssemblyLoader(directoryLayout));
+        currentDomain.AssemblyResolve += resolver;
+        try
+        {
+            Runner.Run(new MsBuildInjectorAssemblyLoader());
+        }
+        finally
+        {
+            currentDomain.AssemblyResolve -= resolver;
+        }
 
         var referencePathsToAdd = new List<ITaskItem>();
         var referencePathsToDelete = new List<ITaskItem>();
@@ -129,10 +101,8 @@ public class ModTekInjectorsRunner : Task
         ReferencePathsToAdd = referencePathsToAdd.ToArray();
     }
 
-    private sealed class MsBuildInjectorAssemblyLoader(AssemblyDirectoryLayout directoryLayout) : IInjectorAssemblyLoader
+    private sealed class MsBuildInjectorAssemblyLoader : IInjectorAssemblyLoader
     {
-        public AssemblyDirectoryLayout DirectoryLayout { get; } = directoryLayout;
-
         public IReadOnlyCollection<string> AlreadyLoadedAssemblies => AppDomain.CurrentDomain.GetAssemblies()
             .Select(a => a.GetName().Name)
             .Where(name => !string.IsNullOrEmpty(name))

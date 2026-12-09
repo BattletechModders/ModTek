@@ -11,9 +11,9 @@
   </PropertyGroup>
 
   <PropertyGroup>
+    <ModTekTarget Condition="'$(ModTekTarget)' == ''">u2018</ModTekTarget>
     <ModTekLibDir>$(BattleTechGameDir)\Mods\ModTek\lib\</ModTekLibDir>
-    <ModTekMonoLibDir>$(ModTekLibDir)mono472\</ModTekMonoLibDir>
-    <ModTekCoreClrLibDir>$(ModTekLibDir)coreclr10\</ModTekCoreClrLibDir>
+    <ModTekTargetLibDir>$(ModTekLibDir)$(ModTekTarget)\</ModTekTargetLibDir>
   </PropertyGroup>
 
   <ItemGroup>

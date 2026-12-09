@@ -1,4 +1,4 @@
-<!-- shared properties for .NET 10 / CoreCLR runtime-specific assemblies (Unity 7) -->
+<!-- shared properties for the CoreCLR preloader implementation (Unity 7) -->
 <Project>
   <Import Project=".\CommonBase.props" />
 

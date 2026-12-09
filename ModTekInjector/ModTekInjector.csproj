@@ -6,14 +6,10 @@
   </Target>
 
   <ItemGroup>
-    <!-- we only need Mono.Cecil, but HarmonyX pins the version we need  -->
-    <PackageReference Include="HarmonyX">
+    <PackageReference Include="Mono.Cecil">
       <PrivateAssets>All</PrivateAssets>
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <Reference Include="Mono.Cecil">
-      <Private>False</Private>
-    </Reference>
   </ItemGroup>
 
   <ItemGroup>

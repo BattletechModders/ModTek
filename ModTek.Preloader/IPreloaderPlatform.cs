@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using ModTek.Common;
 using ModTek.Preloader.Harmony12X;
 
 namespace ModTek.Preloader;
@@ -10,8 +9,6 @@ namespace ModTek.Preloader;
 // implementation, so the shared code itself needs no conditional compilation.
 internal interface IPreloaderPlatform
 {
-    AssemblyDirectoryLayout DirectoryLayout { get; }
-
     // True where the runtime enforces member access for code built against publicized references (CoreCLR), so the
     // shim step must add IgnoresAccessChecksTo to mod assemblies; Mono skips the checks.
     bool EnforcesAccessChecks { get; }

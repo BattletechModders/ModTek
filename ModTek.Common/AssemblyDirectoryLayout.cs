@@ -5,85 +5,66 @@ using ModTek.Common.Globals;
 
 namespace ModTek.Common;
 
-// Runtime-specific assembly search and caching layout derived by each platform / task host.
-[Serializable]
+// One game target is supported per process; restart the host to use a different target.
+// Mono's isolated injector AppDomain discovers its own instance from the same installation.
 internal sealed class AssemblyDirectoryLayout
 {
-    private readonly string _normalizedModTekLibDirectory = NormalizeDirectory(Paths.ModTekLibDirectory);
-    private readonly string _normalizedPlatformLibDirectory;
-    private readonly string _normalizedFallbackLibDirectory;
-
-    private AssemblyDirectoryLayout(string platformLibDirectory, string fallbackLibDirectory)
+    private static readonly Lazy<AssemblyDirectoryLayout> Layout = new(() => new AssemblyDirectoryLayout());
+    private AssemblyDirectoryLayout()
     {
-        if (string.IsNullOrWhiteSpace(platformLibDirectory))
+        var target = DetectTarget();
+        var searchDirectories = new List<string>();
+        if (target == "u2018")
         {
-            throw new ArgumentException("Platform library directory must not be empty.", nameof(platformLibDirectory));
+            searchDirectories.Add(Path.Combine(Paths.ModTekLibDirectory, "u2018", "preloader-facades"));
         }
-
-        PlatformLibDirectory = platformLibDirectory;
-        FallbackLibDirectory = string.IsNullOrWhiteSpace(fallbackLibDirectory) ? null : fallbackLibDirectory;
-
-        _normalizedPlatformLibDirectory = NormalizeDirectory(PlatformLibDirectory);
-        _normalizedFallbackLibDirectory = FallbackLibDirectory == null ? null : NormalizeDirectory(FallbackLibDirectory);
-
-        var modTekLibDirectories = new List<string> { Paths.ModTekLibDirectory, PlatformLibDirectory };
-        var searchDirectories = new List<string>
+        searchDirectories.Add(Paths.AssembliesOverrideDirectory);
+        searchDirectories.Add(Path.Combine(Paths.ModTekLibDirectory, target));
+        searchDirectories.Add(Paths.ModTekLibDirectory);
+        searchDirectories.Add(Paths.ManagedDirectory);
+        if (target == "u7")
         {
-            Paths.AssembliesOverrideDirectory,
-            PlatformLibDirectory,
-            Paths.ModTekLibDirectory,
-            Paths.ManagedDirectory
-        };
-        if (FallbackLibDirectory != null)
-        {
-            modTekLibDirectories.Add(FallbackLibDirectory);
-            searchDirectories.Add(FallbackLibDirectory);
+            // CoreCLR framework assemblies live in the runtime directory, not Managed.
+            var runtimeDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location);
+            if (!string.IsNullOrEmpty(runtimeDirectory))
+            {
+                searchDirectories.Add(runtimeDirectory);
+            }
         }
-
-        ModTekLibDirectories = modTekLibDirectories.AsReadOnly();
         SearchDirectories = searchDirectories.AsReadOnly();
     }
 
-    internal static AssemblyDirectoryLayout ForMono472(string mono472Directory)
-    {
-        if (string.IsNullOrWhiteSpace(mono472Directory))
-        {
-            throw new ArgumentException("Mono472 directory must not be empty.", nameof(mono472Directory));
-        }
-
-        return new AssemblyDirectoryLayout(mono472Directory, Path.Combine(mono472Directory, "fallback"));
-    }
-
-    internal static AssemblyDirectoryLayout ForCoreClr10(string coreClrDirectory)
-    {
-        return new AssemblyDirectoryLayout(coreClrDirectory, null);
-    }
-
-    internal string PlatformLibDirectory { get; }
-
-    internal string FallbackLibDirectory { get; }
-
-    internal IReadOnlyList<string> ModTekLibDirectories { get; }
+    internal static AssemblyDirectoryLayout Instance => Layout.Value;
 
     internal IReadOnlyList<string> SearchDirectories { get; }
 
-    internal bool IsReadOnlyDirectory(string directory)
+    internal string FindAssembly(string name)
     {
-        var normalized = NormalizeDirectory(directory);
-        return string.Equals(normalized, _normalizedModTekLibDirectory, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(normalized, _normalizedPlatformLibDirectory, StringComparison.OrdinalIgnoreCase)
-            || (_normalizedFallbackLibDirectory != null
-                && string.Equals(normalized, _normalizedFallbackLibDirectory, StringComparison.OrdinalIgnoreCase));
+        foreach (var directory in SearchDirectories)
+        {
+            var path = Path.Combine(directory, name + ".dll");
+            if (File.Exists(path))
+            {
+                return path;
+            }
+        }
+        return null;
     }
 
-    internal static string NormalizeAssemblyName(string fileNameWithoutExtension)
+    private static string DetectTarget()
     {
-        // fix wrong dll name
-        return fileNameWithoutExtension == "Dapper.Unity" ? "Dapper" : fileNameWithoutExtension;
-    }
+        var managed = Paths.ManagedDirectory;
+        if (!File.Exists(Path.Combine(managed, "Assembly-CSharp.dll"))
+            || !File.Exists(Path.Combine(managed, "UnityEngine.CoreModule.dll")))
+        {
+            throw new InvalidOperationException("Cannot identify the game target: game or Unity assemblies are missing from " + managed + ".");
+        }
 
-    private static string NormalizeDirectory(string directory)
-    {
-        return Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var hasSystem = File.Exists(Path.Combine(managed, "System.dll"));
+        if (!hasSystem || File.Exists(Path.Combine(managed, "System.Private.CoreLib.dll")))
+        {
+            return "u7";
+        }
+        return File.Exists(Path.Combine(managed, "netstandard.dll")) ? "u6" : "u2018";
     }
 }

@@ -20,10 +20,13 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
 
 For users:
 - Replaced UnityDoorstop with [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge).
+  - BattleHinge now reads `battlehinge_config.ini` instead of `doorstop_config.ini`.
+- ModTek is distributed as a single `ModTek.zip` containing the target-specific files for all supported Unity targets.
 - Fixed (custom) soundbanks not unloading correctly.
 
 For modders:
 - Added support for Unity 6 Mono and Unity 7 .NET 10 CoreCLR builds, alongside retail Unity 2018 Mono. Follow the [BattleTech-UCU project](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU) for more information.
+- Injector runtime dependencies must target .NET Standard 2.0 only. They still target the game' target assemblies for manipulation.
 - `NullableLogger` level logging is now a no-op outside Unity, allowing code that uses it to run in unit tests.
 
 ## 4.5 - CptMoore

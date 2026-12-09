@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using ModTek.Common;
 using ModTek.Common.Utils;
@@ -13,25 +14,31 @@ namespace ModTek.Preloader;
 internal class CoreClrPlatform : IPreloaderPlatform
 {
     private readonly CoreClrAssemblyResolver _assemblyResolver;
-    private readonly string _coreClrLibDirectory;
-    private readonly string _libDirectory;
     private DynamicShimInjector _shimInjector;
 
-    internal CoreClrPlatform(CoreClrAssemblyResolver assemblyResolver, string coreClrLibDirectory, string libDirectory)
+    internal CoreClrPlatform(CoreClrAssemblyResolver assemblyResolver)
     {
         _assemblyResolver = assemblyResolver;
-        _coreClrLibDirectory = coreClrLibDirectory;
-        _libDirectory = libDirectory;
-        DirectoryLayout = AssemblyDirectoryLayout.ForCoreClr10(coreClrLibDirectory);
     }
 
-    public AssemblyDirectoryLayout DirectoryLayout { get; }
+    internal static void Run()
+    {
+        var resolver = new CoreClrAssemblyResolver();
+        resolver.Install();
+        RunCore(resolver);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RunCore(CoreClrAssemblyResolver resolver)
+    {
+        Loader.Preloader.Run(new CoreClrPlatform(resolver));
+    }
 
     public bool EnforcesAccessChecks => true;
 
     public void RunInjectors()
     {
-        InjectorsLoadContext.Run(_coreClrLibDirectory, _libDirectory);
+        InjectorsLoadContext.Run();
     }
 
     public void RegisterShimPatches(DynamicShimInjector shimInjector)

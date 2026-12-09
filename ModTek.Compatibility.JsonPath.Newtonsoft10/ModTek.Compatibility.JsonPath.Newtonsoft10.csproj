@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\CommonNetStandard.props" />
+
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModTekLibDir)" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Krafs.Publicizer" />
+    <Publicize Include="Newtonsoft.Json" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(BattleTechGameDir)\BattleTech_Data\Managed\Newtonsoft.Json.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <ProjectReference Include="..\ModTek.Compatibility\ModTek.Compatibility.csproj" Private="false" ExcludeAssets="all" />
+  </ItemGroup>
+</Project>

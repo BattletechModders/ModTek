@@ -11,15 +11,12 @@ namespace ModTek.Injectors;
 
 internal class InjectionCacheManifest
 {
-    private readonly AssemblyDirectoryLayout _directoryLayout;
-
     internal bool IsUpToDate { get; }
 
-    internal InjectionCacheManifest(AssemblyDirectoryLayout directoryLayout)
+    internal InjectionCacheManifest()
     {
-        _directoryLayout = directoryLayout ?? throw new ArgumentNullException(nameof(directoryLayout));
         var expected = GetExpectedManifestContent();
-        var actual = GetActualManifestContent(_directoryLayout);
+        var actual = GetActualManifestContent();
         // File.WriteAllText("Mods/.modtek/cache_a.csv", actual);
         // File.WriteAllText("Mods/.modtek/cache_e.csv", expected);
         IsUpToDate = string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase);
@@ -35,7 +32,7 @@ internal class InjectionCacheManifest
 
     internal void RefreshAndSave()
     {
-        var content = GetActualManifestContent(_directoryLayout);
+        var content = GetActualManifestContent();
         File.WriteAllText(Paths.InjectionCacheManifestFile, content);
     }
 
@@ -56,20 +53,15 @@ internal class InjectionCacheManifest
         return null;
     }
 
-    internal static string GetActualManifestContent(AssemblyDirectoryLayout directoryLayout)
+    internal static string GetActualManifestContent()
     {
-        if (directoryLayout == null)
-        {
-            throw new ArgumentNullException(nameof(directoryLayout));
-        }
-
         var files = new List<string>();
         // input
         files.AddRange(Directory.GetFiles(Paths.ManagedDirectory));
 
         // preloader
         files.Add(Paths.PreloaderConfigFile);
-        foreach (var libDir in directoryLayout.ModTekLibDirectories)
+        foreach (var libDir in AssemblyDirectoryLayout.Instance.SearchDirectories)
         {
             if (Directory.Exists(libDir))
             {
@@ -77,10 +69,6 @@ internal class InjectionCacheManifest
             }
         }
         files.AddRange(Directory.GetFiles(Paths.InjectorsDirectory));
-        if (Directory.Exists(Paths.AssembliesOverrideDirectory))
-        {
-            files.AddRange(Directory.GetFiles(Paths.AssembliesOverrideDirectory, "*.dll"));
-        }
 
         // output
         if (Directory.Exists(Paths.AssembliesInjectedDirectory))

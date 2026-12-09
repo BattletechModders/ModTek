@@ -4,7 +4,6 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 using Newtonsoft.Json.Linq;
-using Newtonsoft.Json.Linq.JsonPath;
 
 namespace ModTek.Features.AdvJSONMerge;
 
@@ -102,36 +101,27 @@ internal class Instruction
         }
     }
 
-    // Newtonsoft 13's JsonPath internals take settings where 10 took a bool errorWhenNoMatch.
-#if MODTEK_UNITY2018
-    private const bool NoErrorWhenNoMatch = false;
-#else
-    private static readonly JsonSelectSettings NoErrorWhenNoMatch = new() { ErrorWhenNoMatch = false };
-#endif
-
     private List<JToken> GetOrCreateJTokens(JToken root)
     {
-        var jPath = new JPath(JSONPath);
+        var jPath = JsonPathCompat.Parse(JSONPath);
 
         if (!AutoCreateProperty)
         {
-            return JPath.Evaluate(jPath.Filters, root, root, NoErrorWhenNoMatch).ToList();
+            return jPath.Evaluate(root).ToList();
         }
 
-        var filterCount = jPath.Filters.Count;
+        var filterCount = jPath.FilterCount;
         if (filterCount < 1)
         {
             throw new Exception($"{nameof(AutoCreateProperty)}: JSONPath does not contain a field property expression");
         }
 
         var lastIndex = filterCount - 1;
-        FieldFilter fieldFilter;
+        var fieldFilter = jPath.GetFilter(lastIndex);
+        var fieldFilterName = jPath.GetFieldFilterName(fieldFilter);
+        if (fieldFilterName == null)
         {
-            fieldFilter = jPath.Filters[lastIndex] as FieldFilter;
-            if (fieldFilter?.Name == null)
-            {
-                throw new Exception($"{nameof(AutoCreateProperty)}: JSONPath does not contain a field property expression at the end");
-            }
+            throw new Exception($"{nameof(AutoCreateProperty)}: JSONPath does not contain a field property expression at the end");
         }
 
         IEnumerable<JToken> tmpTokens = new[]
@@ -140,8 +130,8 @@ internal class Instruction
         };
         for (var index = 0; index < lastIndex; index++)
         {
-            var filter = jPath.Filters[index];
-            tmpTokens = filter.ExecuteFilter(root, tmpTokens, NoErrorWhenNoMatch);
+            var filter = jPath.GetFilter(index);
+            tmpTokens = jPath.ExecuteFilter(filter, root, tmpTokens);
         }
 
         var defaultValue = GetDefaultValueForAction();
@@ -149,14 +139,14 @@ internal class Instruction
         var tokens = new List<JToken>();
         foreach (var parentToken in tmpTokens)
         {
-            var found = fieldFilter.ExecuteFilter(root, new[] { parentToken }, NoErrorWhenNoMatch).SingleOrDefault();
+            var found = jPath.ExecuteFilter(fieldFilter, root, new[] { parentToken }).SingleOrDefault();
             if (found == null)
             {
                 if (parentToken is not JObject parentObject)
                 {
                     throw new Exception($"{nameof(AutoCreateProperty)}: The container is not an object and does not accept properties");
                 }
-                var property = new JProperty(fieldFilter.Name)
+                var property = new JProperty(fieldFilterName)
                 {
                     Value = defaultValue
                 };

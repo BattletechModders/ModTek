@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using ModTek.Common;
 
 // ReSharper disable once CheckNamespace
 namespace Doorstop;
@@ -48,19 +50,26 @@ class Entrypoint
     // kept separate from Start() so test harnesses can invoke it and inspect exceptions
     internal static void Run()
     {
-        var isCoreClr = Type.GetType("System.Runtime.Loader.AssemblyLoadContext") != null
-                        || Type.GetType("System.Runtime.Loader.AssemblyLoadContext, System.Runtime.Loader") != null;
         var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
-        // lib/ holds shared assemblies (netstandard2.0 plus net472 assemblies whose APIs run on both runtimes);
-        // mono472/ holds Unity Mono (4.7.2 API + netstandard.dll facade); coreclr10/ holds .NET 10 CoreCLR deps.
-        var platformFile = isCoreClr
-            ? Path.Combine(libDir, "coreclr10", "ModTek.Preloader.Platform.CoreCLR10.dll")
-            : Path.Combine(libDir, "mono472", "ModTek.Preloader.Platform.Mono472.dll");
+        // This bootstrap assembly has a fixed shared location; no game or optional dependency is loaded here.
+        Assembly.LoadFrom(Path.Combine(libDir, "ModTek.Common.dll"));
+        RunWithCommon();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RunWithCommon()
+    {
+        var isMono = Type.GetType("Mono.Runtime") != null;
+        var platformName = isMono ? "ModTek.Preloader.Platform.Mono472" : "ModTek.Preloader.Platform.CoreCLR10";
+        var platformTypeName = isMono ? "ModTek.Preloader.Mono472Platform" : "ModTek.Preloader.CoreClrPlatform";
+        // Keep this message free of interpolated string handlers: the platform resolver is not installed yet.
+        var platformFile = AssemblyDirectoryLayout.Instance.FindAssembly(platformName)
+            ?? throw new FileNotFoundException("Could not find " + platformName + ".dll for the preloader runtime.");
 
         // on CoreCLR Assembly.LoadFrom loads into AssemblyLoadContext.Default
         var platformAssembly = Assembly.LoadFrom(platformFile);
-        var platformEntry = platformAssembly.GetType("ModTek.Preloader.PlatformEntry", throwOnError: true);
-        var run = platformEntry.GetMethod("Run", BindingFlags.Public | BindingFlags.Static);
+        var platformEntry = platformAssembly.GetType(platformTypeName, throwOnError: true);
+        var run = platformEntry.GetMethod("Run", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
         try
         {
             run.Invoke(null, null);

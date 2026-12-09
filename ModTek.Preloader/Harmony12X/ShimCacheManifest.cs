@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using ModTek.Common;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 using ModTek.Injectors;
@@ -13,17 +14,15 @@ namespace ModTek.Preloader.Harmony12X;
 internal class ShimCacheManifest
 {
     private readonly SortedDictionary<string, CacheEntry> data = new();
-    private readonly IPreloaderPlatform _platform;
     private readonly DynamicShimInjector _injector;
     private readonly string manifestHeader;
 
-    internal ShimCacheManifest(IPreloaderPlatform platform, DynamicShimInjector injector)
+    internal ShimCacheManifest(DynamicShimInjector injector)
     {
-        _platform = platform;
         _injector = injector;
         // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
         // metadata rewrites (32BITREQUIRED / <Module>-nested types), and embedded shimmed-location attribute
-        manifestHeader = "shim-v6 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
+        manifestHeader = "shim-v6 " + InjectionCacheManifest.GetActualManifestContent();
         Load();
     }
 
@@ -118,7 +117,7 @@ internal class ShimCacheManifest
     private string PatchAndSave(string originalPath)
     {
         // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
-        using var resolver = _platform.DirectoryLayout.CreateReadOnlyResolver();
+        using var resolver = AssemblyDirectoryLayout.Instance.CreateReadOnlyResolver();
         // writing can resolve a referenced type (an enum-typed parameter default, for one), and a mod may reference
         // another mod: fall back to the DLLs in the folders of the assemblies loaded so far (dependencies load first)
         resolver.ResolveFailure += (_, reference) =>

@@ -102,7 +102,7 @@ Any breakpoint set in a method that gets directly patched by Harmony will not br
 
 Steps to get a working debugger setup:
 
-1. in `BATTLETECH/doorstop_config.ini` change `debug_enabled=false` to `debug_enabled=true`
+1. in `BATTLETECH/battlehinge_config.ini` change `debug_enabled=false` to `debug_enabled=true`
 2. start the game now or just at least once to let all dlls be created or updated that you will let dnSpy(Ex) open
 3. download [dnSpy(Ex)](https://github.com/dnSpyEx/dnSpy) and extract it to its own folder somewhere
 4. start dnSpy(Ex), remove all dlls, drag and drop the `BATTLETECH/Mods/.modtek/AssembliesLoaded/` folder to load all dlls

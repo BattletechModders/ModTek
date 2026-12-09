@@ -4,6 +4,8 @@
   <PropertyGroup>
     <!-- Suppress warnings for fields never assigned to (e.g. json deserialization works via reflection, not direct assignment)  -->
     <NoWarn>$(NoWarn);CS0649</NoWarn>
+    <!-- ModTek.dll is shared by all Unity game targets, so compile it once against the retail/u2018 reference set. -->
+    <TargetFramework>net472</TargetFramework>
   </PropertyGroup>
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
@@ -43,10 +45,10 @@
       <Private>False</Private>
     </Reference>
     
-    <Reference Include="System.Data" Condition="'$(ModTekTarget)' != 'u7'">
+    <Reference Include="System.Data">
       <Private>False</Private>
     </Reference>
-    <Reference Include="System.Xml" Condition="'$(ModTekTarget)' != 'u7'">
+    <Reference Include="System.Xml">
       <Private>False</Private>
     </Reference>
     
@@ -70,9 +72,6 @@
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.AssetBundleModule">
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="UnityEngine.TypeRegistryModule" Condition="'$(ModTekTarget)' == 'u7'">
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.CoreModule">
@@ -104,5 +103,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" />
+    <ProjectReference Include="..\ModTek.Compatibility\ModTek.Compatibility.csproj" Private="false" />
+    <!-- Build the JSONPath implementation matching the target's real Newtonsoft dependency; runtime selection uses the loaded assembly version. -->
+    <ProjectReference Include="..\ModTek.Compatibility.JsonPath.Newtonsoft10\ModTek.Compatibility.JsonPath.Newtonsoft10.csproj" ReferenceOutputAssembly="false" Private="false" Condition="'$(ModTekTarget)' == 'u2018'" />
+    <ProjectReference Include="..\ModTek.Compatibility.JsonPath.Newtonsoft13\ModTek.Compatibility.JsonPath.Newtonsoft13.csproj" ReferenceOutputAssembly="false" Private="false" Condition="'$(ModTekTarget)' == 'u6' Or '$(ModTekTarget)' == 'u7'" />
   </ItemGroup>
 </Project>
