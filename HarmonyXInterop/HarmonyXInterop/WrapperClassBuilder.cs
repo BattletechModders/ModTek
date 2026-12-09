@@ -87,7 +87,7 @@ internal class WrapperClassBuilder
                 {
                     typeBuilder = typeBuilder.DefineNestedType(
                         type.Name,
-                        TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Sealed
+                        TypeAttributes.NestedPublic | TypeAttributes.Abstract | TypeAttributes.Sealed
                     );
                 }
             }
