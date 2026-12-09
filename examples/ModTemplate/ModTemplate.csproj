@@ -12,16 +12,17 @@
     <TargetFramework>net472</TargetFramework>
     <!-- Set to a modern version, some newer language feature are not available in combination with .NET Framework -->
     <LangVersion>15</LangVersion>
-    <!-- We ask msbuild to only use reference DLLs found the BattleTech Managed directory -->
+    <!-- Use game/Unity assemblies from the BattleTech Managed directory -->
     <AssemblySearchPaths>
       {HintPathFromItem};
       $(BattleTechGameDir)\BattleTech_Data\Managed
     </AssemblySearchPaths>
-    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
     <!-- embed symbols into the dll -->
     <DebugType>embedded</DebugType>
     <!-- ignore some warning -->
-    <NoWarn>CS0436</NoWarn> <!-- CS0436: same namespace+classname warning, e.g. happens due to GitVersion generated classes not having distinct namespaces -->
+    <NoWarn>CS0436;MSB3245</NoWarn>
+    <!-- CS0436: same namespace+classname warning, e.g. happens due to GitVersion generated classes not having distinct namespaces -->
+    <!-- MSB3245: System.IO.Compression.FileSystem is not in the game Managed directory -->
   </PropertyGroup>
 
   <!-- helpful direct access to resources in BT, might trigger IDE indexing and can introduce lag/stutter -->
@@ -47,7 +48,7 @@
 
   <ItemGroup>
     <!-- Automatically set the version number of your assembly based on git tags and semver -->
-    <PackageReference Include="GitVersion.MsBuild" Version="5.12.0">
+    <PackageReference Include="GitVersion.MsBuild" Version="7.0.2">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
 
@@ -62,14 +63,6 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
-
-    <!-- Important system libraries that are basically always used -->
-    <Reference Include="System">
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="System.Core">
-      <Private>False</Private>
-    </Reference>
 
     <!-- Main game library, best to publicize it to access internals easily and efficently -->
     <Reference Include="Assembly-CSharp">

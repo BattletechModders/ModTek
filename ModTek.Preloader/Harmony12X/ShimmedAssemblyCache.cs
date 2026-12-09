@@ -1,29 +1,46 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using ModTek.Common;
+using ModTek.Common.AssemblyResolution;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
-using ModTek.Injectors;
+using ModTek.Preloader.AssemblyResolution;
 using Mono.Cecil;
 
 namespace ModTek.Preloader.Harmony12X;
 
-internal class ShimCacheManifest
+// Caches original-to-loadable assembly path decisions and writes Cecil-shimmed copies to AssembliesShimmed.
+internal class ShimmedAssemblyCache
 {
+    internal static DefaultAssemblyResolver CreateReadOnlyResolver()
+    {
+        var resolver = new DefaultAssemblyResolver();
+        foreach (var existing in resolver.GetSearchDirectories())
+        {
+            resolver.RemoveSearchDirectory(existing);
+        }
+        foreach (var directory in AssemblyFileSets.CecilSearchOrder)
+        {
+            resolver.AddSearchDirectory(directory);
+        }
+        return resolver;
+    }
+
     private readonly SortedDictionary<string, CacheEntry> data = new();
-    private readonly IPreloaderPlatform _platform;
-    private readonly DynamicShimInjector _injector;
+    private readonly ShimService _shimService;
+    private readonly AssemblyResolver _resolver;
     private readonly string manifestHeader;
 
-    internal ShimCacheManifest(IPreloaderPlatform platform, DynamicShimInjector injector)
+    internal ShimmedAssemblyCache(ShimService shimService, AssemblyResolver resolver)
     {
-        _platform = platform;
-        _injector = injector;
+        _shimService = shimService;
+        _resolver = resolver;
         // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
         // metadata rewrites (32BITREQUIRED / <Module>-nested types), and embedded shimmed-location attribute
-        manifestHeader = "shim-v6 " + InjectionCacheManifest.GetActualManifestContent(_platform.DirectoryLayout);
+        manifestHeader = "shim-v9 " + InjectionManifest.GetActualManifestContent();
         Load();
     }
 
@@ -91,7 +108,7 @@ internal class ShimCacheManifest
         }
 
         var begin = DateTime.Now;
-        var shimmedPath = PatchAndSave(originalAbsolutePath);
+        var shimmedPath = ShimAndSave(originalAbsolutePath);
         var absolutePath = shimmedPath ?? originalAbsolutePath;
         data[originalPath] = new CacheEntry(time, originalPath, absolutePath);
         Save();
@@ -115,22 +132,20 @@ internal class ShimCacheManifest
         Logger.Main.Log(text);
     }
 
-    private string PatchAndSave(string originalPath)
+    private string ShimAndSave(string originalPath)
     {
         // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
-        using var resolver = _platform.DirectoryLayout.CreateReadOnlyResolver();
+        using var resolver = CreateReadOnlyResolver();
         // writing can resolve a referenced type (an enum-typed parameter default, for one), and a mod may reference
         // another mod: fall back to the DLLs in the folders of the assemblies loaded so far (dependencies load first)
         resolver.ResolveFailure += (_, reference) =>
-            AssemblyOriginalPathTracker.TryGetLocation(reference.Name, out var location)
+            _resolver.BasedirLookup.TryGetPath(reference.Name, out var location)
                 ? AssemblyDefinition.ReadAssembly(location, new ReaderParameters { AssemblyResolver = resolver })
                 : null;
         using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver });
         // access grants go to mod assemblies only: never the game's own (Managed, AssembliesInjected) nor ModTek's,
         // which is built with IgnoresAccessChecksTo
-        var patched = IsModAssembly(originalPath)
-            ? _injector.PatchModAssembly(assemblyDefinition)
-            : _injector.DetectAndPatchHarmony(assemblyDefinition);
+        var patched = _shimService.TryShimAssembly(assemblyDefinition, IsModAssembly(originalPath));
         if (!patched)
         {
             return null;
@@ -215,7 +230,7 @@ internal class ShimCacheManifest
             return $"{Time}\0{OriginalPath}\0{AbsolutePath}";
         }
 
-        public static string GetTimeFromFile(string file)
+        internal static string GetTimeFromFile(string file)
         {
             return File.GetLastWriteTimeUtc(file).ToString("o", CultureInfo.InvariantCulture);
         }

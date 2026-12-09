@@ -36,11 +36,12 @@ indent_size = 4
 indent_size = 2
 
 [*.md]
+indent_size = 2
+max_line_length = 100
 trim_trailing_whitespace = false # markdown has end of line space semantics
 
 # Shell script files
 [*.sh]
-end_of_line = lf
 indent_size = 2
 
 # Windows scripts

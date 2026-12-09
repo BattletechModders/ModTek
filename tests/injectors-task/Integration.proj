@@ -1,0 +1,22 @@
+<Project>
+  <Import Project="$(GameDir)/Mods/ModTek/lib/ModTekInjectorsTask.props" />
+  <PropertyGroup>
+    <Original>$([MSBuild]::NormalizePath('$(GameDir)', 'BattleTech_Data', 'Managed', 'Assembly-CSharp.dll'))</Original>
+    <Injected>$([MSBuild]::NormalizePath('$(GameDir)', 'Mods', '.modtek', 'AssembliesInjected', 'Assembly-CSharp.dll'))</Injected>
+    <Unchanged>$([MSBuild]::NormalizePath('$(GameDir)', 'BattleTech_Data', 'Managed', 'UnityEngine.CoreModule.dll'))</Unchanged>
+  </PropertyGroup>
+  <ItemGroup>
+    <ReferencePath Include="$(Original)" />
+    <ReferencePath Include="$(Unchanged)" />
+  </ItemGroup>
+  <Target Name="ResolveAssemblyReferences" />
+  <Target Name="Test" DependsOnTargets="ModTekInjectorsRunner">
+    <ItemGroup>
+      <_Original Include="@(ReferencePath)" Condition="'%(ReferencePath.Identity)' == '$(Original)'" />
+      <_Injected Include="@(ReferencePath)" Condition="'%(ReferencePath.Identity)' == '$(Injected)'" />
+      <_Unchanged Include="@(ReferencePath)" Condition="'%(ReferencePath.Identity)' == '$(Unchanged)'" />
+    </ItemGroup>
+    <Error Condition="'@(_Original)' != '' or '@(_Injected)' != '$(Injected)' or '@(_Unchanged)' != '$(Unchanged)' or '@(ReferencePath->Count())' != '2'" Text="ReferencePath replacement failed: @(ReferencePath, ' | ')" />
+    <Error Condition="!Exists('$(Injected)')" Text="Injected assembly missing: $(Injected)" />
+  </Target>
+</Project>

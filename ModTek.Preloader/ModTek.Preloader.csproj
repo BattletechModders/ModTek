@@ -1,33 +1,52 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\CommonNetStandard.props" />
+  <Import Project="..\CommonGameTargetFrameworks.props" />
 
-  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
-    <ItemGroup>
-      <LibFiles Include="$(OutDir)*.dll" />
-      <BootstrapperFiles Include="run.sh;doorstop_config.ini" />
-    </ItemGroup>
-    <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekLibDir)" />
-    <Copy SourceFiles="@(BootstrapperFiles)" DestinationFolder="$(BattleTechGameDir)\" />
-    <MakeDir Directories="$(BattleTechGameDir)\Mods\ModTek\AssembliesOverride" />
-  </Target>
-
-  <Target Name="BattleHingeDownloadAndInstall" BeforeTargets="CopyFilesToGame" Condition="!Exists('$(BattleHingeIntDir)\win-x64\winhttp.dll') Or !Exists('$(BattleTechGameDir)\winhttp.dll') Or !Exists('$(BattleTechGameDir)\libbattlehinge.so') Or !Exists('$(BattleTechGameDir)\libbattlehinge.dylib')">
-    <PropertyGroup>
-      <BattleHingeVersion>0.1.1</BattleHingeVersion>
-      <BattleHingeUrl>https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge/releases/download/v$(BattleHingeVersion)/battlehinge_all_$(BattleHingeVersion).zip</BattleHingeUrl>
-      <BattleHingeIntDir>$(MSBuildProjectExtensionsPath)\battlehinge\$(BattleHingeVersion)</BattleHingeIntDir>
-    </PropertyGroup>
-    <DownloadFile SourceUrl="$(BattleHingeUrl)" DestinationFolder="$(BattleHingeIntDir)" />
-    <Unzip SourceFiles="$(BattleHingeIntDir)\battlehinge_all_$(BattleHingeVersion).zip" DestinationFolder="$(BattleHingeIntDir)" />
-    <Copy SourceFiles="$(BattleHingeIntDir)\win-x64\winhttp.dll" DestinationFolder="$(BattleTechGameDir)" />
-    <Copy SourceFiles="$(BattleHingeIntDir)\linux-x64\libbattlehinge.so" DestinationFolder="$(BattleTechGameDir)" />
-    <Copy SourceFiles="$(BattleHingeIntDir)\macos-universal\libbattlehinge.dylib" DestinationFolder="$(BattleTechGameDir)" />
-  </Target>
+  <PropertyGroup>
+    <RootNamespace>ModTek.Preloader</RootNamespace>
+    <BattleHingeVersion>0.5.0</BattleHingeVersion>
+    <BattleHingeUrl>https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge/releases/download/v$(BattleHingeVersion)/battlehinge_all_$(BattleHingeVersion).zip</BattleHingeUrl>
+    <BattleHingeIntDir>$(MSBuildProjectExtensionsPath)$(TargetFramework)\battlehinge\$(BattleHingeVersion)</BattleHingeIntDir>
+    <MonoLibsFacadeZipUrl>https://github.com/BattletechModders/MonoLibs/releases/download/latest/unity-2018.4.2f1-facades-netstandard.zip</MonoLibsFacadeZipUrl>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="ModTek.Preloader.Platform.Mono472" />
     <InternalsVisibleTo Include="ModTek.Preloader.Platform.CoreCLR10" />
   </ItemGroup>
+
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(DeployGameDir)' != ''">
+    <ItemGroup>
+      <SharedRuntimeFiles Include="$(OutDir)0Harmony.dll;$(OutDir)MonoMod.*.dll" />
+      <BootstrapperFiles Include="run.sh;battlehinge_config.ini" />
+    </ItemGroup>
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployGameDir)\$(ModTekLibPath)" />
+    <Copy SourceFiles="@(SharedRuntimeFiles)" DestinationFolder="$(DeployGameDir)\$(ModTekLibPath)" />
+    <Copy SourceFiles="@(BootstrapperFiles)" DestinationFolder="$(DeployGameDir)\" />
+  </Target>
+
+  <!-- Unity 2018.4 Mono compatibility facades. -->
+  <Target Name="MonoLibsFacadeFetch" BeforeTargets="CopyFilesToGame" Condition="'$(TargetFramework)' == 'net472' And '$(DeployGameDir)' != ''">
+    <PropertyGroup>
+      <_FacadeDir>$(IntermediateOutputPath)facades\</_FacadeDir>
+      <_FacadeZip>$(_FacadeDir)$([System.IO.Path]::GetFileName('$(MonoLibsFacadeZipUrl)'))</_FacadeZip>
+    </PropertyGroup>
+    <MakeDir Directories="$(DeployGameDir)\$(ModTekLibPath);$(_FacadeDir)" />
+    <DownloadFile Condition="!Exists('$(_FacadeZip)')" SourceUrl="$(MonoLibsFacadeZipUrl)" DestinationFolder="$(_FacadeDir)" />
+    <Unzip SourceFiles="$(_FacadeZip)" DestinationFolder="$(_FacadeDir)" />
+    <ItemGroup>
+      <MonoLibsFacade Include="$(_FacadeDir)*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(MonoLibsFacade)" DestinationFolder="$(DeployGameDir)\$(ModTekLibPath)" />
+  </Target>
+
+  <Target Name="BattleHingeDownloadAndInstall" BeforeTargets="CopyFilesToGame" Condition="'$(DeployGameDir)' != ''">
+    <DownloadFile SourceUrl="$(BattleHingeUrl)" DestinationFolder="$(BattleHingeIntDir)" Condition="!Exists('$(BattleHingeIntDir)\battlehinge_all_$(BattleHingeVersion).zip') And !Exists('$(BattleHingeIntDir)\win-x64\winhttp.dll')" />
+    <Unzip SourceFiles="$(BattleHingeIntDir)\battlehinge_all_$(BattleHingeVersion).zip" DestinationFolder="$(BattleHingeIntDir)" Condition="!Exists('$(BattleHingeIntDir)\win-x64\winhttp.dll')" />
+    <Copy SourceFiles="$(BattleHingeIntDir)\win-x64\winhttp.dll" DestinationFolder="$(DeployGameDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(BattleHingeIntDir)\linux-x64\libbattlehinge.so" DestinationFolder="$(DeployGameDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(BattleHingeIntDir)\macos-universal\libbattlehinge.dylib" DestinationFolder="$(DeployGameDir)" SkipUnchangedFiles="true" />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="GitVersion.MsBuild">
@@ -35,11 +54,6 @@
     </PackageReference>
     <PackageReference Include="HarmonyX">
       <PrivateAssets>All</PrivateAssets>
-      <ExcludeAssets>runtime</ExcludeAssets>
-    </PackageReference>
-    <PackageReference Include="MonoMod.RuntimeDetour">
-      <PrivateAssets>All</PrivateAssets>
-      <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
     <!-- we only care about Mono.Cecil but HarmonyX pins the version -->
     <Reference Include="Mono.Cecil">
@@ -49,6 +63,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
-    <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
+    <!-- build the Harmony shims that get copied next to the preloader -->
+    <ProjectReference Include="..\HarmonyXInterop\Harmony109Interop\Harmony109Interop.csproj" Private="false" ExcludeAssets="all" />
+    <ProjectReference Include="..\HarmonyXInterop\Harmony12Interop\Harmony12Interop.csproj" Private="false" ExcludeAssets="all" />
+    <ProjectReference Include="..\HarmonyXInterop\HarmonyXInterop\HarmonyXInterop.csproj" Private="false" ExcludeAssets="all" />
   </ItemGroup>
 </Project>

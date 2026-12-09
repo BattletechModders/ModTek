@@ -220,7 +220,7 @@ If your mod includes a DLL, then it can be passed a string containing settings f
 }
 ```
 
-You should generally deserialize this using `Newtonsoft.Json.JsonConvert.DeserializeObject`. This library is provided by the game at version 10, here's a simple version of doing so.
+You should generally deserialize this using `Newtonsoft.Json.JsonConvert.DeserializeObject`.
 
 ```csharp
 using Newtonsoft.Json;

@@ -3,58 +3,76 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using ModTek.Common;
+using System.Runtime.CompilerServices;
 using ModTek.Common.Utils;
+using ModTek.Preloader.AssemblyResolution;
 using ModTek.Preloader.Harmony12X;
 
 namespace ModTek.Preloader;
 
-// Runtime adapter for Unity Mono targeting the .NET Framework 4.7.2 API (mono472).
+// Runtime adapter for Unity Mono.
 internal class Mono472Platform : IPreloaderPlatform
 {
-    private readonly string _mono472Directory;
-    private readonly string _libDirectory;
-    private DynamicShimInjector _shimInjector;
+    private readonly AssemblyResolver _resolver;
 
-    internal Mono472Platform(string mono472Directory, string libDirectory)
+    private Mono472Platform(AssemblyResolver resolver)
     {
-        _mono472Directory = mono472Directory;
-        _libDirectory = libDirectory;
-        DirectoryLayout = AssemblyDirectoryLayout.ForMono472(mono472Directory);
+        _resolver = resolver;
     }
 
-    public AssemblyDirectoryLayout DirectoryLayout { get; }
+    internal static void Run()
+    {
+        var resolver = new AssemblyResolver();
+        var platform = new Mono472Platform(resolver);
+        AppDomain.CurrentDomain.AssemblyResolve += platform.Resolve;
+        RunCore(platform);
+    }
 
-    public bool EnforcesAccessChecks => false;
+    // JIT resolves assembly references when compiling a method, before its code runs; keep this no-inlined so the
+    // caller's assembly setup runs first.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RunCore(Mono472Platform platform)
+    {
+        Loader.Preloader.Run(platform);
+    }
+
+    private Assembly Resolve(object sender, ResolveEventArgs args)
+    {
+        return _resolver.Resolve(
+            new AssemblyName(args.Name),
+            (path, sourceDirectory) => sourceDirectory == null
+                ? Assembly.LoadFrom(path)
+                : Assembly.LoadFile(path)
+        );
+    }
+
+    public bool RequiresCoreClrModRewrites => false;
+
+    public AssemblyResolver Resolver => _resolver;
 
     public void RunInjectors()
     {
-        InjectorsAppDomain.Run(_mono472Directory, _libDirectory);
+        InjectorsAppDomain.Run();
     }
 
-    public void RegisterShimPatches(DynamicShimInjector shimInjector)
+    public void RegisterShimPatches()
     {
-        _shimInjector = shimInjector;
-        Mono472ShimPatches.Register(shimInjector);
-        AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
-    }
-
-    public Assembly LoadResolvedOriginalAssembly(string assemblyPath)
-    {
-        return Assembly.LoadFrom(assemblyPath);
-    }
-
-    public void RegisterAdditionalOriginalPathResolvers(Func<AssemblyName, Func<string, Assembly>, Assembly> tryResolve)
-    {
+        Mono472ShimPatches.Register(_resolver);
     }
 
     public Assembly LoadIntoDefaultContext(string file, bool applyShim = true)
     {
-        if (applyShim && _shimInjector != null)
+        if (applyShim)
         {
-            _shimInjector.InjectShimIfNecessary(ref file);
+            _resolver.InjectShimIfNecessary(ref file);
         }
-        return Assembly.LoadFile(file);
+        else
+        {
+            file = Path.GetFullPath(file);
+        }
+        var assembly = Assembly.LoadFile(file);
+        _resolver.RegisterPreloaded(assembly);
+        return assembly;
     }
 
     public bool ShouldTrackAssembly(Assembly assembly)

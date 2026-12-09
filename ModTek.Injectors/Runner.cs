@@ -12,14 +12,18 @@ namespace ModTek.Injectors;
 
 internal class Runner : IDisposable
 {
-    internal static void Run(IInjectorAssemblyLoader assemblyLoader)
+    internal static void Run(IInjectorAssemblyLoader assemblyLoader, InjectorWritePolicy writePolicy)
     {
         if (assemblyLoader == null)
         {
             throw new ArgumentNullException(nameof(assemblyLoader));
         }
+        if (writePolicy == null)
+        {
+            throw new ArgumentNullException(nameof(writePolicy));
+        }
 
-        using var injectorsRunner = new Runner(assemblyLoader);
+        using var injectorsRunner = new Runner(assemblyLoader, writePolicy);
         if (injectorsRunner.IsUpToDate)
         {
             return;
@@ -41,10 +45,10 @@ internal class Runner : IDisposable
     private readonly AssemblyCache _assemblyCache;
     private readonly InjectionCacheManifest _injectionCacheManifest;
     private readonly IInjectorAssemblyLoader _assemblyLoader;
-    private Runner(IInjectorAssemblyLoader assemblyLoader)
+    private Runner(IInjectorAssemblyLoader assemblyLoader, InjectorWritePolicy writePolicy)
     {
-        _assemblyCache = new AssemblyCache(assemblyLoader.DirectoryLayout, assemblyLoader.AlreadyLoadedAssemblies);
-        _injectionCacheManifest = new InjectionCacheManifest(assemblyLoader.DirectoryLayout);
+        _assemblyCache = new AssemblyCache(writePolicy);
+        _injectionCacheManifest = new InjectionCacheManifest();
         _assemblyLoader = assemblyLoader;
     }
 

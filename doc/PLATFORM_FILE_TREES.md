@@ -13,7 +13,6 @@ File Tree
 ./BattleTech_Data/StreamingAssets/data/VersionManifest.csv
 ./BattleTech_Data/StreamingAssets/data/jumpjets/Gear_JumpJet_Generic_Assault.json
 ./BattleTech_Data/StreamingAssets/editors/sqlite3.dll
-./Mods/ModTek/AssembliesOverride/0Harmony.dll
 ```
 
 # Linux
@@ -36,5 +35,4 @@ File Tree
 ./BattleTech.app/Contents/Resources/Data/StreamingAssets/data/VersionManifest.csv
 ./BattleTech.app/Contents/Resources/Data/StreamingAssets/data/jumpjets/Gear_JumpJet_Generic_Assault.json
 ./BattleTech.app/Contents/Resources/Data/StreamingAssets/editors/sqlite3.dll
-./BattleTech.app/Contents/Resources/Mods/ModTek/AssembliesOverride/0Harmony.dll
 ```

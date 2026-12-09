@@ -159,12 +159,12 @@ internal class Configuration
 
     private class ShouldSerializeContractResolver : DefaultContractResolver
     {
-        public new static readonly ShouldSerializeContractResolver Instance = new();
+        public static readonly ShouldSerializeContractResolver Instance = new();
 
         protected override JsonProperty CreateProperty(MemberInfo member, MemberSerialization memberSerialization)
         {
             var property = base.CreateProperty(member, memberSerialization);
-            property.ShouldSerialize = _ => !property.PropertyName.EndsWith("_Description");
+            property.ShouldSerialize = _ => !property.PropertyName!.EndsWith("_Description");
             return property;
         }
     }

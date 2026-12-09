@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using ModTek.Common;
+using ModTek.Common.AssemblyResolution;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 using Mono.Cecil;
@@ -13,15 +13,13 @@ namespace ModTek.Injectors;
 class AssemblyCache : IAssemblyResolver
 {
     private readonly Dictionary<string, AssemblyBag> _assemblies = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, AssemblyCandidate> _assemblyCandidates;
+    private readonly Dictionary<string, string> _assemblyCandidates;
+    private readonly InjectorWritePolicy _writePolicy;
 
-    internal AssemblyCache(AssemblyDirectoryLayout directoryLayout, IReadOnlyCollection<string> alreadyLoadedAssemblies)
+    internal AssemblyCache(InjectorWritePolicy writePolicy)
     {
-        if (directoryLayout == null)
-        {
-            throw new ArgumentNullException(nameof(directoryLayout));
-        }
-        _assemblyCandidates = GatherAssemblyCandidates(directoryLayout, alreadyLoadedAssemblies);
+        _assemblyCandidates = GatherAssemblyCandidates();
+        _writePolicy = writePolicy;
     }
 
     public AssemblyDefinition Resolve(AssemblyNameReference name)
@@ -38,20 +36,20 @@ class AssemblyCache : IAssemblyResolver
         var assemblyName = reference.Name;
         if (!_assemblies.TryGetValue(assemblyName, out var assemblyBag))
         {
-            if (!_assemblyCandidates.TryGetValue(assemblyName, out var assemblyCandidate))
+            if (!_assemblyCandidates.TryGetValue(assemblyName, out var path))
             {
                 throw new AssemblyResolutionException(reference);
             }
-            var assembly = ModuleDefinition.ReadModule(assemblyCandidate.Path, parameters).Assembly;
-            assemblyBag = new AssemblyBag(assembly, assemblyCandidate.IsReadOnly);
+            var assembly = ModuleDefinition.ReadModule(path, parameters).Assembly;
+            assemblyBag = new AssemblyBag(assembly);
             _assemblies[assemblyName] = assemblyBag;
         }
 
         if (readWrite)
         {
-            if (assemblyBag.IsReadOnly)
+            if (!_writePolicy.CanWrite(assemblyName))
             {
-                throw new ArgumentException($"Assembly {assemblyName} is not allowed to be opened for modification");
+                throw new ArgumentException($"Assembly {assemblyName} is read-only and cannot be opened for modification");
             }
             assemblyBag.Modified = true;
         }
@@ -59,36 +57,26 @@ class AssemblyCache : IAssemblyResolver
         return assemblyBag.Definition;
     }
 
-    private static Dictionary<string, AssemblyCandidate> GatherAssemblyCandidates(
-        AssemblyDirectoryLayout directoryLayout,
-        IReadOnlyCollection<string> alreadyLoadedAssemblies
-    )
+    private static Dictionary<string, string> GatherAssemblyCandidates()
     {
-        var candidates = new Dictionary<string, AssemblyCandidate>(StringComparer.Ordinal);
-        // Assemblies already loaded in the host runtime before injectors run (captured from the root AppDomain on Mono
-        // before entering ModTekInjectorsDomain) cannot be replaced by saving modified copies later.
-        var loaded = new HashSet<string>(alreadyLoadedAssemblies ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
-        foreach (var searchDirectory in directoryLayout.SearchDirectories)
+        var candidates = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var directory in AssemblyFileSets.CecilSearchOrder)
         {
-            if (!Directory.Exists(searchDirectory))
+            if (!Directory.Exists(directory))
             {
                 continue;
             }
-            var isReadOnlyDirectory = directoryLayout.IsReadOnlyDirectory(searchDirectory);
-            foreach (var file in Directory.GetFiles(searchDirectory, "*.dll"))
+            foreach (var file in Directory.GetFiles(directory, "*.dll").OrderBy(p => p, StringComparer.Ordinal))
             {
-                var name = AssemblyDirectoryLayout.NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
-                if (candidates.ContainsKey(name))
+                var name = AssemblyFileSets.NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
+                if (!candidates.ContainsKey(name))
                 {
-                    continue;
+                    candidates[name] = file;
                 }
-                var isReadOnly = isReadOnlyDirectory || loaded.Contains(name);
-                candidates[name] = new AssemblyCandidate(file, isReadOnly);
             }
         }
         return candidates;
     }
-    private record AssemblyCandidate(string Path, bool IsReadOnly);
 
     internal void SaveAssembliesToDisk()
     {
@@ -113,13 +101,12 @@ class AssemblyCache : IAssemblyResolver
         _assemblies.Clear();
     }
 
-    private class AssemblyBag(AssemblyDefinition definition, bool isReadOnly)
+    private class AssemblyBag(AssemblyDefinition definition)
     {
         internal AssemblyDefinition Definition { get; } = definition;
-        internal bool IsReadOnly { get; } = isReadOnly;
         internal bool Modified;
 
-        public void SaveTo(string path)
+        internal void SaveTo(string path)
         {
             using var stream = new FileStream(path, FileMode.Create);
             Definition.Write(stream);

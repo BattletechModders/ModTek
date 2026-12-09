@@ -4,11 +4,14 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="18.12.2" />
+    <PackageVersion Include="Microsoft.Build.Utilities.Core" Version="18.13.1" />
     <PackageVersion Include="Krafs.Publicizer" Version="2.3.2" />
-    <PackageVersion Include="GitVersion.MsBuild" Version="7.0.1" />
+    <PackageVersion Include="GitVersion.MsBuild" Version="7.0.2" />
     <PackageVersion Include="PolySharp" Version="1.17.1" />
     <PackageVersion Include="HarmonyX" Version="2.16.1" />
+    <PackageVersion Include="Mono.Cecil" Version="0.11.6" /><!-- >= what MonoMod comes with via HarmonyX -->
+    <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageVersion Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" />
     <PackageVersion Include="MonoMod.RuntimeDetour" Version="25.3.6" /> <!-- patch RuntimeDetour to a newer version than HarmonyX provides -->
   </ItemGroup>
 </Project>

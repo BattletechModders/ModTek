@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ModTek.Common.AssemblyResolution;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 using ModTek.Preloader.Harmony12X;
@@ -11,6 +13,10 @@ internal static class Preloader
 {
     internal static void Run(IPreloaderPlatform platform)
     {
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            Logger.Main.Log($"Unhandled exception: {args.ExceptionObject}");
+        };
         Logger.Main.Log($"Preloader v{GitVersionInformation.InformationalVersion} ({GitVersionInformation.CommitDate})");
         PrintPaths();
         SingleInstanceEnforcer.Enforce();
@@ -23,36 +29,57 @@ internal static class Preloader
         platform.RunInjectors();
 
         Logger.Main.Log("Note that when preloading assemblies of the same name, the first one loaded wins.");
-        DynamicShimInjector.Setup(platform);
-        PreloadAssembliesInjected(platform);
-        PreloadAssembliesOverride(platform);
+        ShimService.Install(platform);
+        platform.Resolver.EnableInjected();
+        PreloadAssemblies(platform);
         PreloadModTek(platform);
 
         platform.GetLoadedAssemblyDisplayEntries().LogAsList("Assemblies loaded:");
     }
 
-    private static void PreloadAssembliesInjected(IPreloaderPlatform platform)
+    // Unity force-loads Managed DLLs via LoadFromAssemblyPath, bypassing Default.Resolving.
+    // Preload assemblies that resolve to a higher-priority path, but leave plain Managed assemblies to Unity.
+    private static void PreloadAssemblies(IPreloaderPlatform platform)
     {
-        Logger.Main.Log($"Preloading injected assemblies from `{FileUtils.GetRelativePath(Paths.AssembliesInjectedDirectory)}`:");
-        foreach (var file in Injectors.Runner.GetInjectedPaths().OrderBy(p => p))
+        var loaded = new HashSet<string>(
+            AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name),
+            StringComparer.OrdinalIgnoreCase
+        );
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var orderedNames = new List<string>();
+        AddAssemblyNames(Paths.AssembliesInjectedDirectory, names, orderedNames);
+        AddAssemblyNames(Paths.ManagedDirectory, names, orderedNames);
+
+        foreach (var name in orderedNames)
         {
-            Logger.Main.Log($"\t{Path.GetFileName(file)}");
-            platform.LoadIntoDefaultContext(file);
+            if (loaded.Contains(name))
+            {
+                continue;
+            }
+            var resolved = platform.Resolver.FindAssemblyPath(name);
+            if (resolved == null || AssemblyFileSets.Contains(resolved, AssemblyFileSets.Managed))
+            {
+                continue;
+            }
+            Logger.Main.Log($"Preloading {name} from `{FileUtils.GetRelativePath(resolved)}`.");
+            platform.LoadIntoDefaultContext(resolved);
+            loaded.UnionWith(AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name));
         }
     }
 
-    private static void PreloadAssembliesOverride(IPreloaderPlatform platform)
+    private static void AddAssemblyNames(string directory, HashSet<string> names, List<string> orderedNames)
     {
-        if (!Directory.Exists(Paths.AssembliesOverrideDirectory))
+        if (!Directory.Exists(directory))
         {
             return;
         }
-
-        Logger.Main.Log($"Preloading override assemblies from `{FileUtils.GetRelativePath(Paths.AssembliesOverrideDirectory)}`:");
-        foreach (var file in Directory.GetFiles(Paths.AssembliesOverrideDirectory, "*.dll").OrderBy(p => p))
+        foreach (var file in Directory.GetFiles(directory, "*.dll").OrderBy(p => p, StringComparer.Ordinal))
         {
-            Logger.Main.Log($"\t{Path.GetFileName(file)}");
-            platform.LoadIntoDefaultContext(file);
+            var name = AssemblyFileSets.NormalizeAssemblyName(Path.GetFileNameWithoutExtension(file));
+            if (names.Add(name))
+            {
+                orderedNames.Add(name);
+            }
         }
     }
 

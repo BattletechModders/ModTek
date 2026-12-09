@@ -1,0 +1,47 @@
+<!-- Shared game-target reference settings; import after TargetFramework is selected. -->
+<Project>
+  <!-- Unity version, read-only game paths, and compile reference directory for the selected TargetFramework -->
+  <PropertyGroup>
+    <UnityVersion Condition="'$(TargetFramework)' == 'net472'">UNITY_2018_4</UnityVersion>
+    <UnityVersion Condition="'$(TargetFramework)' == 'net10.0'">UNITY_7_0</UnityVersion>
+    <!-- Compile reference dir: default to u2018 when present (else u7); net10 prefers u7 when present. -->
+    <SourceGameDir Condition="'$(U2018Available)' == 'true'">$(BattleTechGameDir)</SourceGameDir>
+    <SourceGameDir Condition="'$(U2018Available)' != 'true' And '$(U7Available)' == 'true'">$(BattleTechU7GameDir)</SourceGameDir>
+    <SourceGameDir Condition="'$(TargetFramework)' == 'net10.0' And '$(U7Available)' == 'true'">$(BattleTechU7GameDir)</SourceGameDir>
+    <SourceManagedDir Condition="'$(SourceGameDir)' != ''">$(SourceGameDir)\BattleTech_Data\Managed</SourceManagedDir>
+  </PropertyGroup>
+
+  <!-- Deploy root for this inner build; empty when deployment for its Unity version is disabled -->
+  <PropertyGroup>
+    <DeployGameDir Condition="'$(TargetFramework)' == 'net472'">$(U2018DeployGameDir)</DeployGameDir>
+    <DeployGameDir Condition="'$(TargetFramework)' == 'net10.0'">$(U7DeployGameDir)</DeployGameDir>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS0436;MSB3245;CA1416;SYSLIB0011;SYSLIB0012;SYSLIB0050</NoWarn>
+    <!-- CS0436: The type 'IgnoresAccessChecksToAttribute' ... conflicts with the imported type -->
+    <!-- MSB3245: Could not locate the assembly "System.IO.Compression.FileSystem" -->
+    <!-- CA1416/SYSLIB*: existing cross-platform and legacy Harmony compatibility code -->
+  </PropertyGroup>
+
+  <!-- Game-provided runtime/game assemblies when u2018 is available; otherwise fall back to SDK .NET Framework reference assemblies. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net472' And '$(U2018Available)' == 'true'">
+    <AssemblySearchPaths>{HintPathFromItem};$(SourceManagedDir)</AssemblySearchPaths>
+  </PropertyGroup>
+
+  <!-- Compile-only fallback when u2018 is missing: use .NET Framework reference assemblies for BCL. -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net472' And '$(U2018Available)' != 'true'">
+    <AssemblySearchPaths>$(AssemblySearchPaths);$(SourceManagedDir)</AssemblySearchPaths>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472' And '$(U2018Available)' != 'true'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Keep reference assemblies and implicit references for newer .NET; allows building CoreCLR even with missing Unity Target -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0'">
+    <AssemblySearchPaths>$(AssemblySearchPaths);$(SourceManagedDir)</AssemblySearchPaths>
+  </PropertyGroup>
+
+</Project>

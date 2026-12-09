@@ -64,7 +64,21 @@ case "${os_name}" in
     # Prevent Mono System.ConsoleDriver terminfo errors on newer Linux distros.
     export TERM="xterm"
     export LD_LIBRARY_PATH="${BASEDIR}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
-    export LD_PRELOAD="libbattlehinge.so${LD_PRELOAD:+:${LD_PRELOAD}}"
+    # Steam's overlay renderer hangs inside its own dlopen workaround before Unity starts on some systems.
+    # Remove it from inherited preloads while keeping every other preload and BattleHinge itself.
+    filtered_preload=""
+    if [ -n "${LD_PRELOAD:-}" ]; then
+      old_ifs="$IFS"
+      IFS=":"
+      for entry in $LD_PRELOAD; do
+        case "${entry##*/}" in
+          gameoverlayrenderer.so) ;;
+          *) filtered_preload="${filtered_preload:+${filtered_preload}:}${entry}" ;;
+        esac
+      done
+      IFS="$old_ifs"
+    fi
+    export LD_PRELOAD="libbattlehinge.so${filtered_preload:+:${filtered_preload}}"
 
     if [ "${MODTEK_DISABLE_ASLR:-}" = "true" ]; then
       set -- "setarch" "-R" "$@"

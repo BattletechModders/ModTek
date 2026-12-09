@@ -55,7 +55,6 @@ jobs:
       BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH
       MODS_DIR: ${{ github.workspace }}/BATTLETECH/Mods # only there to make it clear its Mods not mods
       MANAGED_DIR: ${{ github.workspace }}/BATTLETECH/BattleTech_Data/Managed
-      U6_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-U6
       U7_BATTLETECH_DIR: ${{ github.workspace }}/BATTLETECH-U7
       DIST_DIR: ${{ github.workspace }}/dist
     steps:
@@ -107,13 +106,9 @@ jobs:
           refs="$HOME/.nuget/packages/${pkg_id}/${pkg_ver}"
           mkdir -p "$MANAGED_DIR"
           cp "$refs/references/retail/"*.dll "$MANAGED_DIR/"
-          if [ -d "$refs/references/ucu6" ]; then
-            mkdir -p "$U6_BATTLETECH_DIR/BattleTech_Data/Managed"
-            cp "$refs/references/ucu6/"*.dll "$U6_BATTLETECH_DIR/BattleTech_Data/Managed/"
-          fi
-          if [ -d "$refs/ref/net10.0" ]; then
+          if [ -d "$refs/references/ucu7" ]; then
             mkdir -p "$U7_BATTLETECH_DIR/BattleTech_Data/Managed"
-            cp "$refs/ref/net10.0/"*.dll "$U7_BATTLETECH_DIR/BattleTech_Data/Managed/"
+            cp "$refs/references/ucu7/"*.dll "$U7_BATTLETECH_DIR/BattleTech_Data/Managed/"
           fi
           echo "Staged managed references from ${pkg_name}@${pkg_ver}"
           rm -f "$RUNNER_TEMP/NuGet.Config"

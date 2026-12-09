@@ -1,19 +1,38 @@
-﻿<!-- shared properties between Common and CommonStandard -->
+﻿<!-- shared properties between all ModTek projects -->
 <Project InitialTargets="ValidateBattleTechGameDir">
-  <Target Name="ValidateBattleTechGameDir" Condition="'$(BattleTechGameDir)' == '' Or !Exists('$(BattleTechGameDir)')">
-    <Error Text="BattleTechGameDir variable not set properly" />
+  <!-- Detect available Unity installations from the game directories configured in Directory.Build.props -->
+  <PropertyGroup>
+    <U2018Available Condition="'$(BattleTechGameDir)' != '' And Exists('$(BattleTechGameDir)\BattleTech_Data\Managed\mscorlib.dll') And !Exists('$(BattleTechGameDir)\BattleTech_Data\Managed\System.Private.CoreLib.dll')">true</U2018Available>
+    <U7Available Condition="'$(BattleTechU7GameDir)' != '' And Exists('$(BattleTechU7GameDir)\BattleTech_Data\Managed\System.Private.CoreLib.dll')">true</U7Available>
+  </PropertyGroup>
+
+  <!-- Deployment enablement. -->
+  <PropertyGroup>
+    <U2018DeployEnabled Condition="'$(U2018DeployEnabled)' == ''">true</U2018DeployEnabled>
+    <U7DeployEnabled Condition="'$(U7DeployEnabled)' == ''">false</U7DeployEnabled>
+    <U2018DeployGameDir Condition="'$(U2018Available)' == 'true' And '$(U2018DeployEnabled)' == 'true'">$(BattleTechGameDir)</U2018DeployGameDir>
+    <U7DeployGameDir Condition="'$(U7Available)' == 'true' And '$(U7DeployEnabled)' == 'true'">$(BattleTechU7GameDir)</U7DeployGameDir>
+  </PropertyGroup>
+
+  <!-- Helpful constants. -->
+  <PropertyGroup>
+    <ModTekDeployPath>Mods\ModTek\</ModTekDeployPath>
+    <ModTekLibPath>$(ModTekDeployPath)lib\</ModTekLibPath>
+    <ModTekInjectorsPath>$(ModTekDeployPath)Injectors\</ModTekInjectorsPath>
+  </PropertyGroup>
+
+  <Target Name="ValidateBattleTechGameDir" Condition="'$(U2018Available)' != 'true' And '$(U7Available)' != 'true'">
+    <Error Text="No game target available. Set BattleTechGameDir (Unity 2018) and/or BattleTechU7GameDir (Unity 7 testing) in Directory.Build.props; each directory must contain BattleTech_Data\Managed with Assembly-CSharp.dll, UnityEngine.CoreModule.dll and the target runtime DLLs." />
   </Target>
 
   <PropertyGroup>
     <OutputType>Library</OutputType>
     <LangVersion>15</LangVersion>
     <DebugType>embedded</DebugType>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <ModTekLibDir>$(BattleTechGameDir)\Mods\ModTek\lib\</ModTekLibDir>
-    <ModTekMonoLibDir>$(ModTekLibDir)mono472\</ModTekMonoLibDir>
-    <ModTekCoreClrLibDir>$(ModTekLibDir)coreclr10\</ModTekCoreClrLibDir>
+    <!-- Workaround for GitVersion having race conditions on multi-target builds. Might be solved in upcoming 7.0.3+ -->
+    <_DefaultGitVersionOutputFile>$(GitVersionOutputFile)</_DefaultGitVersionOutputFile>
+    <GitVersionOutputFile>$(MSBuildProjectDirectory)/obj/gitversion-$(Configuration)-$(TargetFramework).json</GitVersionOutputFile>
+    <GitVersion_ToolArgments Condition="'$(_DefaultGitVersionOutputFile)' != ''">$(GitVersion_ToolArgments.Replace('$(_DefaultGitVersionOutputFile)', '$(GitVersionOutputFile)'))</GitVersion_ToolArgments>
   </PropertyGroup>
 
   <ItemGroup>

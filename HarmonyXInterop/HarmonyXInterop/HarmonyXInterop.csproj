@@ -1,20 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\..\CommonBattleTech.props" />
-  <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
-  </PropertyGroup>
-  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModTekLibDir)" />
+  <Import Project="..\..\CommonGameTargetFrameworks.props" />
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(DeployGameDir)' != ''">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployGameDir)\$(ModTekLibPath)" />
   </Target>
   <ItemGroup>
-    <PackageReference Include="HarmonyX">
-      <PrivateAssets>All</PrivateAssets>
-    </PackageReference>
-    <Reference Include="System.Data">
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="System.Xml">
-      <Private>False</Private>
-    </Reference>
+    <PackageReference Include="HarmonyX" />
   </ItemGroup>
 </Project>

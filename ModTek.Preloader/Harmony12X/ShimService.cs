@@ -1,43 +1,34 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
-using System.Reflection;
-using ModTek.Common.Globals;
+using ModTek.Common.AssemblyResolution;
 using ModTek.Common.Utils;
-using ModTek.Preloader.Loader;
 using Mono.Cecil;
 
 namespace ModTek.Preloader.Harmony12X;
 
-/* from BepInEx 5
- * https://github.com/BepInEx/HarmonyInteropDlls/
- * https://github.com/BepInEx/BepInEx.Harmony
- */
-internal class DynamicShimInjector
+// Preloads ModTek-owned Harmony shims, owns the shim cache, and registers load patches.
+internal class ShimService
 {
-    private readonly ShimCacheManifest cache;
-    private readonly bool addIgnoresAccessChecks;
+    private readonly ShimmedAssemblyCache _cache;
+    private readonly bool requiresCoreClrModRewrites;
 
-    internal static void Setup(IPreloaderPlatform platform)
+    internal static void Install(IPreloaderPlatform platform)
     {
-        var shimInjector = new DynamicShimInjector(platform);
-        platform.RegisterShimPatches(shimInjector);
+        _ = new ShimService(platform);
     }
 
-    private DynamicShimInjector(IPreloaderPlatform platform)
+    private ShimService(IPreloaderPlatform platform)
     {
-        Logger.Main.Log("Setting up HarmonyX interoperability");
-        addIgnoresAccessChecks = platform.EnforcesAccessChecks;
+        Logger.Main.Log("Setting up assembly shims");
+        requiresCoreClrModRewrites = platform.RequiresCoreClrModRewrites;
 
-        Logger.Main.Log($"Preloading supported Harmony12X assemblies from `{FileUtils.GetRelativePath(Paths.ModTekLibDirectory)}`.");
+        Logger.Main.Log("Preloading supported Harmony shim assemblies from ModTek/lib.");
         foreach (var harmonyVersion in HarmonyVersion.SupportedVersions)
         {
-            // prefer the runtime-specific variant when there is one (0Harmony); the Harmony 1.x shims only exist in lib
-            var platformFile = Path.Combine(platform.DirectoryLayout.PlatformLibDirectory, $"{harmonyVersion.Name}.dll");
-            var file = File.Exists(platformFile)
-                ? platformFile
-                : Path.Combine(Paths.ModTekLibDirectory, $"{harmonyVersion.Name}.dll");
-            Logger.Main.Log($"\t{Path.GetFileName(file)}");
+            var file = AssemblyFileSets.FindAssembly(AssemblyFileSets.Lib, harmonyVersion.Name)
+                ?? throw new FileNotFoundException($"Could not find Harmony assembly {harmonyVersion.Name}.dll in ModTek/lib.");
+            Logger.Main.Log($"\t{FileUtils.GetRelativePath(file)}");
             var assembly = platform.LoadIntoDefaultContext(file, applyShim: false);
             if (!harmonyVersion.IsMatch(assembly.GetName().Version))
             {
@@ -45,21 +36,24 @@ internal class DynamicShimInjector
             }
         }
 
-        cache = new ShimCacheManifest(platform, this);
+        _cache = new ShimmedAssemblyCache(this, platform.Resolver);
+        platform.Resolver.ShimService = this;
+        platform.RegisterShimPatches();
     }
 
-    // The shim step for one mod assembly: relinks old Harmony references and, where the runtime enforces access checks,
+    // The shim step for one assembly: relinks old Harmony references and, where the runtime enforces access checks,
     // adds IgnoresAccessChecksTo and rewrites CoreCLR-incompatible metadata (32BITREQUIRED, <Module>-nested types).
     // True when the definition changed.
-    internal bool PatchModAssembly(AssemblyDefinition assemblyDefinition)
+    internal bool TryShimAssembly(AssemblyDefinition assemblyDefinition, bool isModAssembly)
     {
-        var relinked = DetectAndPatchHarmony(assemblyDefinition);
-        var accessGranted = addIgnoresAccessChecks && AccessChecksInjector.AddIgnoresAccessChecksTo(assemblyDefinition);
-        var coreClrCompat = addIgnoresAccessChecks && CoreClrCompatRewriter.Patch(assemblyDefinition);
+        var relinked = TryRelinkHarmonyReference(assemblyDefinition);
+        var applyModRewrites = isModAssembly && requiresCoreClrModRewrites;
+        var accessGranted = applyModRewrites && AccessChecksRewriter.AddIgnoresAccessChecksTo(assemblyDefinition);
+        var coreClrCompat = applyModRewrites && CoreClrCompatRewriter.Patch(assemblyDefinition);
         return relinked || accessGranted || coreClrCompat;
     }
 
-    internal bool DetectAndPatchHarmony(AssemblyDefinition assemblyDefinition)
+    private bool TryRelinkHarmonyReference(AssemblyDefinition assemblyDefinition)
     {
         // has harmony ref
         var harmonyReference = assemblyDefinition.MainModule.AssemblyReferences
@@ -92,14 +86,7 @@ internal class DynamicShimInjector
 
     internal void InjectShimIfNecessary(ref string path)
     {
-        try
-        {
-            path = cache.GetPathToShimmedAssembly(path);
-        }
-        catch (Exception e)
-        {
-            Logger.Main.Log("Error preparing assembly load for shim: " + e);
-        }
+        path = _cache.GetPathToShimmedAssembly(path);
     }
 
     internal void InjectShimIfNecessary(ref byte[] rawAssembly)
@@ -115,7 +102,7 @@ internal class DynamicShimInjector
         }
 
         var begin = DateTime.Now;
-        if (!PatchModAssembly(definition))
+        if (!TryShimAssembly(definition, isModAssembly: true))
         {
             return;
         }
