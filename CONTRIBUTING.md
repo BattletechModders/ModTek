@@ -1,6 +1,6 @@
 # Developing ModTek
 
-ModTek itself is based on the best practices found in the [Development Guide](DEVELOPMENT_GUIDE.md).
+ModTek itself is based on the best practices found in the [Development Guide](doc/DEVELOPMENT_GUIDE.md).
 
 The ModTekPreloader is a special piece of software, as its build downloads and integrates [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) into the release build.
 It also cannot use any functionality found in BattleTech itself, as it bootstraps the game before it is loaded.
