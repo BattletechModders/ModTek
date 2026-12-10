@@ -8,7 +8,7 @@ Since BattleTech 1.7, HBS introduced their own mod-loader, which is based on an 
 
 - [Installation Instructions](INSTALL.md)
 - [Changelog](CHANGES.md)
-- [How to contribute to ModTek](doc/CONTRIBUTE.md).
+- [How to contribute to ModTek](CONTRIBUTING.md).
 
 ## Modding
 
