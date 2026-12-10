@@ -2,7 +2,7 @@
 
 Helpful shortcuts:
 - Development setup and conventions: [Development Guide](doc/DEVELOPMENT_GUIDE.md).
-- Contribution requirements, including AI code acceptance: [Contributing](doc/CONTRIBUTE.md).
+- Contribution requirements, including AI code acceptance: [Contributing](CONTRIBUTING.md).
 - Startup, assembly loading, and injectors: [Preloader and Injectors](doc/PRELOADER.md).
 - Mod formats and other documentation: [README](README.md#topics).
 
