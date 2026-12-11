@@ -16,6 +16,16 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
 
+## 5.0 - CptMoore, InternetDadCo
+
+For users:
+- Replaced UnityDoorstop with [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge).
+- Fixed (custom) soundbanks not unloading correctly.
+
+For modders:
+- Added support for Unity 6 Mono and Unity 7 .NET 10 CoreCLR builds, alongside retail Unity 2018 Mono. Follow the [BattleTech-UCU project](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU) for more information.
+- `NullableLogger` level logging is now a no-op outside Unity, allowing code that uses it to run in unit tests.
+
 ## 4.5 - CptMoore
 
 For modders:
