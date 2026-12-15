@@ -76,6 +76,8 @@ class Entrypoint
         var libDir = Path.GetDirectoryName(typeof(Entrypoint).Assembly.Location);
         var logFile = Path.GetFullPath(Path.Combine(libDir, "..", "..", ".modtek", "ModTekPreloader.log"));
         Directory.CreateDirectory(Path.GetDirectoryName(logFile));
-        File.AppendAllText(logFile, message + Environment.NewLine);
+        using var stream = File.Open(logFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        using var writer = new StreamWriter(stream);
+        writer.WriteLine(message);
     }
 }
