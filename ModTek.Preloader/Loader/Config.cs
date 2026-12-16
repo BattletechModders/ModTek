@@ -40,11 +40,11 @@ internal class Config
             {
                 var text = File.ReadAllText(Paths.PreloaderConfigFile);
                 // avoid preloading a JSON library, so let's do some Regex instead
-                var regex = new Regex("""^\s*"([^"]+?)"\s*:\s*(.+?)\s*,?\s*$""");
+                var regex = new Regex("""^\s*"([^"]+?)"\s*:\s*(.+?)\s*,?\s*$""", RegexOptions.Multiline);
                 foreach (Match match in regex.Matches(text))
                 {
-                    var key = match.Groups[0].Value;
-                    var value = match.Groups[1].Value;
+                    var key = match.Groups[1].Value;
+                    var value = match.Groups[2].Value;
                     switch (key)
                     {
                         case "Harmony12XLogChannelFilter":
