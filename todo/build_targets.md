@@ -47,3 +47,12 @@ The target differences include Newtonsoft JSONPath (v10 versus v13) and TextMesh
    - For JSONPath, use `ModTek.Compatibility.JsonPath.Newtonsoft10` and `ModTek.Compatibility.JsonPath.Newtonsoft13`, built against the real dependency assemblies.
 2. Complete the combined ZIP build with all target inputs and shared dependencies, avoiding unnecessary duplication.
 3. Make u7 game-target builds use game-bundled runtime assemblies instead of allowing .NET targeting-pack references.
+
+
+new stuff that needs to be added to above:
+1. u6 can be removed, so we only have u2018 and u7
+2. we have a lot of .props files, do we really need that many? i think the hierarchy and reuse is wrong anyway.
+3. the DisableImplicitFrameworkReferences is bad for corecrl / u7, since then assemblies need to be all listed and coreclr has a too large list
+4. the AssemblySearchPaths are also strange, we only need to point to game/unity dlls in addition to .NET assemblies
+   (that are alos in the game files soo dont include other)
+
