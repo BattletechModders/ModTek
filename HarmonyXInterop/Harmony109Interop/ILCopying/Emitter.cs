@@ -158,10 +158,14 @@ namespace Harmony.ILCopying
 			il.EmitCall(opcode, methodInfo, optionalParameterTypes);
 		}
 
+		static readonly MethodInfo EmitCalliUnmanagedMethod = typeof(ILGenerator).GetMethod(
+			nameof(ILGenerator.EmitCalli), BindingFlags.Instance | BindingFlags.Public, null,
+			[typeof(OpCode), typeof(CallingConvention), typeof(Type), typeof(Type[])], null);
+
 		public static void EmitCalli(ILGenerator il, OpCode opcode, CallingConvention unmanagedCallConv, Type returnType, Type[] parameterTypes)
 		{
 			if (HarmonyInstance.DEBUG) FileLog.Log(CodePos(il) + "Calli " + opcode + " " + unmanagedCallConv + " " + returnType + " " + parameterTypes);
-			il.EmitCalli(opcode, unmanagedCallConv, returnType, parameterTypes);
+			EmitCalliUnmanagedMethod.Invoke(il, [opcode, unmanagedCallConv, returnType, parameterTypes]);
 		}
 
 		public static void EmitCalli(ILGenerator il, OpCode opcode, CallingConventions callingConvention, Type returnType, Type[] parameterTypes, Type[] optionalParameterTypes)

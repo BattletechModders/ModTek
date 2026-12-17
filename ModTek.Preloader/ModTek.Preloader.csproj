@@ -7,8 +7,6 @@
       <BootstrapperFiles Include="run.sh;battlehinge_config.ini" />
     </ItemGroup>
     <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekLibDir)" />
-    <!-- Compile-time reference for mods; runtime resolves the target-specific lib/<target>/0Harmony.dll first. -->
-    <Copy SourceFiles="$(PkgHarmonyX)\lib\net452\0Harmony.dll" DestinationFolder="$(ModTekLibDir)" />
     <Copy SourceFiles="@(BootstrapperFiles)" DestinationFolder="$(BattleTechGameDir)\" />
     <MakeDir Directories="$(BattleTechGameDir)\Mods\ModTek\AssembliesOverride" />
   </Target>
@@ -31,14 +29,16 @@
     <InternalsVisibleTo Include="ModTek.Preloader.Platform.CoreCLR10" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="GitVersion.MsBuild">
       <PrivateAssets>All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="HarmonyX">
       <PrivateAssets>All</PrivateAssets>
-      <ExcludeAssets>runtime</ExcludeAssets>
-      <GeneratePathProperty>true</GeneratePathProperty>
     </PackageReference>
     <!-- we only care about Mono.Cecil but HarmonyX pins the version -->
     <Reference Include="Mono.Cecil">

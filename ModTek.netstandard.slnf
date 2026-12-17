@@ -1,0 +1,18 @@
+{
+  "solution": {
+    "path": "ModTek.slnx",
+    "projects": [
+      "ModTek.Common/ModTek.Common.csproj",
+      "ModTek.Compatibility/ModTek.Compatibility.csproj",
+      "ModTek.Injectors/ModTek.Injectors.csproj",
+      "ModTek.InjectorsTask/ModTek.InjectorsTask.csproj",
+      "ModTek.Preloader/ModTek.Preloader.csproj",
+      "ModTekInjector/ModTekInjector.csproj",
+      "ModTekSimpleInjector/ModTekSimpleInjector.csproj",
+      "HarmonyXInterop/Harmony109Interop/Harmony109Interop.csproj",
+      "HarmonyXInterop/Harmony12Interop/Harmony12Interop.csproj",
+      "HarmonyXInterop/HarmonyXInterop/HarmonyXInterop.csproj",
+      "ModTek/ModTek.csproj"
+    ]
+  }
+}

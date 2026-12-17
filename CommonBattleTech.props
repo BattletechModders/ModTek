@@ -1,12 +1,15 @@
 <!-- Includes references to BT, Unity and only System DLLs provided there. -->
 <Project>
-  <!-- shared -->
   <Import Project=".\CommonBase.props" />
 
   <PropertyGroup>
-    <!-- Shared binaries compile against the retail game assemblies for every target. -->
-    <ModTekSharedManagedDir>$(BattleTechGameDir)\BattleTech_Data\Managed</ModTekSharedManagedDir>
-    <AssemblySearchPaths>{HintPathFromItem};$(ModTekSharedManagedDir)</AssemblySearchPaths>
+    <AssemblySearchPaths>
+      {HintPathFromItem};
+      $(BattleTechGameDir)\BattleTech_Data\Managed
+    </AssemblySearchPaths>
+    <NoWarn>CS0436,MSB3245</NoWarn>
+    <!-- CS0436: The type 'IgnoresAccessChecksToAttribute' ... conflicts with the imported type -->
+    <!-- MSB3245: Could not locate the assembly "System.IO.Compression.FileSystem" -->
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
   </PropertyGroup>
 
@@ -32,9 +35,10 @@
   <!-- u7 -->
   <PropertyGroup Condition="'$(ModTekTarget)' == 'u7'">
     <TargetFramework>net10.0</TargetFramework>
-    <ModTekUnity7RuntimeDir>$(BattleTechGameDir)\BattleTech_Data\CoreCLR</ModTekUnity7RuntimeDir>
-    <AssemblySearchPaths>$(AssemblySearchPaths);$(BattleTechGameDir)\BattleTech_Data\Managed;$(ModTekUnity7RuntimeDir)</AssemblySearchPaths>
-    <!-- CS0436: IgnoresAccessChecksToAttribute conflicts with an imported type. -->
-    <NoWarn>$(NoWarn);CS0436</NoWarn>
+    <AssemblySearchPaths>
+      $(AssemblySearchPaths);
+      $(BattleTechGameDir)\BattleTech_Data\Managed;
+      $(BattleTechGameDir)\BattleTech_Data\CoreCLR
+    </AssemblySearchPaths>
   </PropertyGroup>
 </Project>

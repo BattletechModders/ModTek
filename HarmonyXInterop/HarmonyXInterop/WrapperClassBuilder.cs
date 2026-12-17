@@ -150,7 +150,7 @@ internal class WrapperClassBuilder
         Type type = null;
         foreach (var builder in _enclosingTypes)
         {
-            type = builder.CreateType();
+            type = builder.CreateTypeInfo()!.AsType();
         }
         type.Assembly.SetMonoCorlibInternal(true); // mono alternative for IgnoresAccessChecksToAttribute
         return type;

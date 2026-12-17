@@ -1,11 +1,11 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\CommonBattleTech.props" />
+  <Import Project="..\CommonNetStandardBattleTech.props" />
 
   <PropertyGroup>
     <!-- Suppress warnings for fields never assigned to (e.g. json deserialization works via reflection, not direct assignment)  -->
     <NoWarn>$(NoWarn);CS0649</NoWarn>
-    <!-- ModTek.dll is shared by all Unity game targets, so compile it once against the retail/u2018 reference set. -->
-    <TargetFramework>net472</TargetFramework>
+    <!-- ModTek.dll is shared by all Unity game targets and compiled once against the game-provided references. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
   </PropertyGroup>
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
@@ -44,14 +44,14 @@
     <Reference Include="Assembly-CSharp-firstpass">
       <Private>False</Private>
     </Reference>
-    
+
     <Reference Include="System.Data">
       <Private>False</Private>
     </Reference>
     <Reference Include="System.Xml">
       <Private>False</Private>
     </Reference>
-    
+
     <Reference Include="Dapper.Unity">
       <Private>False</Private>
     </Reference>
@@ -64,7 +64,7 @@
     <Reference Include="Newtonsoft.Json">
       <Private>False</Private>
     </Reference>
-    
+
     <Reference Include="Unity.TextMeshPro">
       <Private>False</Private>
     </Reference>
@@ -104,8 +104,16 @@
   <ItemGroup>
     <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" />
     <ProjectReference Include="..\ModTek.Compatibility\ModTek.Compatibility.csproj" Private="false" />
-    <!-- Build the JSONPath implementation matching the target's real Newtonsoft dependency; runtime selection uses the loaded assembly version. -->
-    <ProjectReference Include="..\ModTek.Compatibility.JsonPath.Newtonsoft10\ModTek.Compatibility.JsonPath.Newtonsoft10.csproj" ReferenceOutputAssembly="false" Private="false" Condition="'$(ModTekTarget)' == 'u2018'" />
-    <ProjectReference Include="..\ModTek.Compatibility.JsonPath.Newtonsoft13\ModTek.Compatibility.JsonPath.Newtonsoft13.csproj" ReferenceOutputAssembly="false" Private="false" Condition="'$(ModTekTarget)' == 'u6' Or '$(ModTekTarget)' == 'u7'" />
+    <!-- Both JSONPath implementations are selected at runtime from the loaded Newtonsoft version. -->
+    <ProjectReference
+      Condition="'$(ModTekTarget)' == 'u2018'"
+      Include="..\ModTek.Compatibility.JsonPath.Newtonsoft10\ModTek.Compatibility.JsonPath.Newtonsoft10.csproj"
+      ReferenceOutputAssembly="false"
+      Private="false" />
+    <ProjectReference
+      Condition="'$(ModTekTarget)' == 'u6' Or '$(ModTekTarget)' == 'u7'"
+      Include="..\ModTek.Compatibility.JsonPath.Newtonsoft13\ModTek.Compatibility.JsonPath.Newtonsoft13.csproj"
+      ReferenceOutputAssembly="false"
+      Private="false" />
   </ItemGroup>
 </Project>

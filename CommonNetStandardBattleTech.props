@@ -1,0 +1,23 @@
+<!--
+netstandard2.0 shared assemblies that still consume the game-provided API surface.
+The SDK supplies the netstandard reference set; game assemblies are resolved separately.
+-->
+<Project>
+  <Import Project=".\CommonNetStandard.props" />
+
+  <PropertyGroup>
+    <AssemblySearchPaths>
+      {CandidateAssemblyFiles};
+      {HintPathFromItem};
+      {TargetFrameworkDirectory};
+      {RawFileName};
+      $(BattleTechGameDir)\BattleTech_Data\Managed
+    </AssemblySearchPaths>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="GitVersion.MsBuild">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

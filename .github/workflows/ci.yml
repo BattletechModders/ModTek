@@ -18,98 +18,27 @@ jobs:
       managed-refs-package: ${{ vars.MANAGED_REFS_PACKAGE }}
       build-script: |
         mkdir -p "$DIST_DIR"
-        stage_dir="$(mktemp -d)"
-        trap 'rm -rf "$stage_dir"' EXIT
-        # Combine per-target builds into one archive: shared files must be identical across
-        # targets, while target runtime dependencies stay isolated under lib/<target>.
-        stage_target() {
-          local btdir="${1%/}"
-          local target="$2"
-          local rel dir file dest
-          if [ ! -d "$btdir/Mods/ModTek/lib/$target" ]; then
-            echo "Missing target dependency directory for $target: $btdir/Mods/ModTek/lib/$target" >&2
-            exit 1
-          fi
 
-          while IFS= read -r -d '' dir; do
-            rel="${dir#"$btdir"/}"
-            case "$rel" in
-              Mods/ModTek/lib/u2018|Mods/ModTek/lib/u2018/*|Mods/ModTek/lib/u6|Mods/ModTek/lib/u6/*|Mods/ModTek/lib/u7|Mods/ModTek/lib/u7/*)
-                continue
-                ;;
-            esac
-            mkdir -p "$stage_dir/$rel"
-          done < <(find "$btdir" \( -path "$btdir/BattleTech_Data" -o -path "$btdir/Data" -o -path "$btdir/Managed" -o -path "$btdir/CoreCLR" \) -prune -o -mindepth 1 -type d -print0)
+        dotnet build ModTek.netstandard.slnf --configuration Release -p:BattleTechGameDir="$BATTLETECH_DIR" -p:ModTekTarget=u2018
+        dotnet build ModTek.u2018.slnf --configuration Release -p:BattleTechGameDir="$BATTLETECH_DIR" -p:ModTekTarget=u2018
+        tests/injectors-task/run.sh "$BATTLETECH_DIR"
 
-          while IFS= read -r -d '' file; do
-            rel="${file#"$btdir"/}"
-            case "$rel" in
-              Mods/ModTek/lib/u2018/*|Mods/ModTek/lib/u6/*|Mods/ModTek/lib/u7/*)
-                continue
-                ;;
-            esac
-            dest="$stage_dir/$rel"
-            if [ -e "$dest" ]; then
-              if ! cmp -s "$file" "$dest"; then
-                echo "Conflicting shared file staged by multiple targets: $rel (while staging $target)" >&2
-                exit 1
-              fi
-            else
-              mkdir -p "$(dirname "$dest")"
-              cp -a "$file" "$dest"
-            fi
-          done < <(find "$btdir" \( -path "$btdir/BattleTech_Data" -o -path "$btdir/Data" -o -path "$btdir/Managed" -o -path "$btdir/CoreCLR" \) -prune -o -type f -print0)
-
-          mkdir -p "$stage_dir/Mods/ModTek/lib/$target"
-          cp -a "$btdir/Mods/ModTek/lib/$target/." "$stage_dir/Mods/ModTek/lib/$target/"
-        }
-
-        build_modtek() {
-          local btdir="$1"
-          local target="$2"
-          if [ "$target" = "u7" ]; then
-            # Skip net472-only examples/ModTemplate on u7 (uses Managed\Mono BCL).
-            for proj in \
-              ModTek.Preloader.Platform.CoreCLR10/ModTek.Preloader.Platform.CoreCLR10.csproj \
-              ModTek.InjectorsTask/ModTek.InjectorsTask.csproj \
-              ModTekInjector/ModTekInjector.csproj \
-              ModTekSimpleInjector/ModTekSimpleInjector.csproj \
-              ModTek/ModTek.csproj; do
-              dotnet build "$proj" --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target" -p:ModTekSharedManagedDir="$BATTLETECH_DIR/BattleTech_Data/Managed"
-            done
-          else
-            dotnet build --verbosity normal --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target" -p:ModTekSharedManagedDir="$BATTLETECH_DIR/BattleTech_Data/Managed"
-          fi
-          tests/injectors-task/run.sh "$btdir"
-          cd "$btdir"
-          find . -type f -printf "%m:%p\n"
-          # set permissions and also check if files exist (chmod 644)
-          chmod 755 run.sh
-          chmod 644 winhttp.dll libbattlehinge.so libbattlehinge.dylib
-          find Mods/ModTek/lib -type f -name '*.dll' -exec chmod 644 {} +
-          stage_target "$btdir" "$target"
-          cd -
-        }
-
-        build_modtek "$BATTLETECH_DIR" "u2018"
-        for target_dir in "$U6_BATTLETECH_DIR" "$U7_BATTLETECH_DIR"; do
-          if [ ! -d "$target_dir/BattleTech_Data/Managed" ]; then
-            echo "Missing managed assemblies: $target_dir/BattleTech_Data/Managed" >&2
-            exit 1
-          fi
+        for target in u6 u7; do
+          dir_var="${target^^}_BATTLETECH_DIR"
+          btdir="${!dir_var}"
+          [ -d "$btdir/BattleTech_Data/Managed" ] || continue
+          dotnet build "ModTek.$target.slnf" --configuration Release -p:BattleTechGameDir="$btdir" -p:ModTekTarget="$target"
+          mkdir -p "$BATTLETECH_DIR/Mods/ModTek/lib/$target"
+          cp -a "$btdir/Mods/ModTek/lib/$target/." "$BATTLETECH_DIR/Mods/ModTek/lib/$target/"
+          cp -n "$btdir/Mods/ModTek/lib/"*.dll "$BATTLETECH_DIR/Mods/ModTek/lib/"
         done
-        # u2018 and u6 share the net472 intermediate outputs; clean before switching reference sets.
-        dotnet clean --configuration Release -p:BattleTechGameDir="$BATTLETECH_DIR" -p:ModTekTarget="u2018"
-        build_modtek "$U6_BATTLETECH_DIR" "u6"
-        build_modtek "$U7_BATTLETECH_DIR" "u7"
 
-        chmod 755 "$stage_dir/run.sh"
-        chmod 644 "$stage_dir/winhttp.dll" "$stage_dir/libbattlehinge.so" "$stage_dir/libbattlehinge.dylib"
-        find "$stage_dir/Mods/ModTek/lib" -type f -name '*.dll' -exec chmod 644 {} +
-        cd "$stage_dir"
-        find . -type f -printf "%m:%p\n"
+        chmod 755 "$BATTLETECH_DIR/run.sh"
+        chmod 644 "$BATTLETECH_DIR"/winhttp.dll "$BATTLETECH_DIR"/libbattlehinge.so "$BATTLETECH_DIR"/libbattlehinge.dylib
+        find "$BATTLETECH_DIR/Mods/ModTek/lib" -type f -name '*.dll' -exec chmod 644 {} +
+        rm -fr "$BATTLETECH_DIR/BattleTech_Data"
+        cd "$BATTLETECH_DIR"
         7z a -tzip -mx9 "$DIST_DIR/ModTek.zip" -ir!.
-        cd -
       release-notes: |
         > **Note**
         > **ModTekInjector.exe was replaced by [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge)**.

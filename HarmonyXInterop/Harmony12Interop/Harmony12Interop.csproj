@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\..\CommonBattleTech.props" />
+  <Import Project="..\..\CommonNetStandardBattleTech.props" />
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework>netstandard2.0</TargetFramework>
     <RootNamespace>0Harmony12</RootNamespace>
     <AssemblyName>0Harmony12</AssemblyName>
     <Version>1.2.0.0</Version>

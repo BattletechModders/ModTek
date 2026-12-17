@@ -1,0 +1,9 @@
+{
+  "solution": {
+    "path": "ModTek.slnx",
+    "projects": [
+      "ModTek.Preloader.Platform.Mono472\\ModTek.Preloader.Platform.Mono472.csproj",
+      "ModTek.Compatibility.JsonPath.Newtonsoft13\\ModTek.Compatibility.JsonPath.Newtonsoft13.csproj"
+    ]
+  }
+}
