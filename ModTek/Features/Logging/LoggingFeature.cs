@@ -167,12 +167,15 @@ internal static class LoggingFeature
             return false;
         }
 
+        // avoid deadlock if we are on logger thread already
+        if (_queue.LogWriterThreadId == currentThreadId)
+        {
+            return false;
+        }
+
         if (_queue.IsShuttingOrShutDown)
         {
-            if (_queue.LogWriterThreadId != currentThreadId) // avoid deadlock if we are on logger thread already
-            {
-                _queue.WaitForShutdown();
-            }
+            _queue.WaitForShutdown();
             return false;
         }
 
@@ -199,7 +202,8 @@ internal static class LoggingFeature
     }
 
     // without dispatch, thread safety is not guaranteed
-    // we also wait until dispatch thread is shutdown in IsDispatchAvailable before we go through here
+    // other threads wait until the dispatch thread is shutdown in IsDispatchAvailable before we go through here,
+    // while the dispatch thread itself skips that wait to avoid deadlocking on a full queue
     internal static void LogMessageThreadSafe(ref MTLoggerMessageDto messageDto)
     {
         lock (s_logMessageLock)
