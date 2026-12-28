@@ -3,13 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using ModTek.Preloader.Loader;
 
 namespace ModTek.Preloader.Harmony12X;
 
 // Mimics Krafs.Publicizer's IgnoresAccessChecksTo at load time for CoreCLR, which enforces visibility
 // checks that Mono skips for mods compiled against publicized game/mod assemblies.
-internal static class AccessChecksInjector
+internal static class AccessChecksRewriter
 {
     private const string AttributeNamespace = "System.Runtime.CompilerServices";
     private const string AttributeName = "IgnoresAccessChecksToAttribute";

@@ -7,20 +7,17 @@ using System.Reflection;
 using HarmonyLib;
 using ModTek.Common;
 using ModTek.Common.Globals;
-using ModTek.Preloader.Loader;
 using Mono.Cecil;
 using MonoMod.Core.Platforms;
 
 namespace ModTek.Preloader.Harmony12X;
 
-// Scans ModTek.dll and mod DLLs under Mods/ metadata-only during CoreCLR10 preloading,
+// Scans ModTek.dll and mod DLLs under Mods/ metadata-only during CoreCLR preloading,
 // then calls MonoMod's PlatformTriple.TryDisableInlining on declarative [HarmonyPatch] targets
 // as soon as their declaring assemblies load (before RyuJIT can inline them).
 internal static class CoreClrInliningPrescanner
 {
     private const BindingFlags DeclaredAll = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-    private static readonly ReaderParameters DeferredReaderParams = new() { ReadingMode = ReadingMode.Deferred };
-
     private static readonly Dictionary<string, List<PatchTargetSpec>> SpecsByAssembly = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<PatchTargetSpec> UnscopedSpecs = new();
     private static readonly HashSet<string> AppliedAssemblies = new(StringComparer.OrdinalIgnoreCase);
@@ -38,13 +35,13 @@ internal static class CoreClrInliningPrescanner
 
     private struct PatchTargetSpec
     {
-        public TypeSpec DeclaringType;
-        public string DeclaringTypeName;
-        public string MethodName;
-        public MethodType? MethodType;
-        public TypeSpec[] ArgumentTypes;
-        public ArgumentType[] ArgumentVariations;
-        public bool IsPatchAll;
+        internal TypeSpec DeclaringType;
+        internal string DeclaringTypeName;
+        internal string MethodName;
+        internal MethodType? MethodType;
+        internal TypeSpec[] ArgumentTypes;
+        internal ArgumentType[] ArgumentVariations;
+        internal bool IsPatchAll;
     }
 
     internal static void Setup()
@@ -53,10 +50,14 @@ internal static class CoreClrInliningPrescanner
         var scannedAssemblies = 0;
         var specCount = 0;
 
-        foreach (var dllPath in EnumerateModAssemblies())
+        using (var resolver = ShimmedAssemblyCache.CreateReadOnlyResolver())
         {
-            scannedAssemblies++;
-            specCount += ScanAssembly(dllPath);
+            var readerParams = new ReaderParameters { ReadingMode = ReadingMode.Deferred, AssemblyResolver = resolver };
+            foreach (var dllPath in EnumerateModAssemblies())
+            {
+                scannedAssemblies++;
+                specCount += ScanAssembly(dllPath, readerParams);
+            }
         }
 
         sw.Stop();
@@ -92,12 +93,12 @@ internal static class CoreClrInliningPrescanner
         }
     }
 
-    private static int ScanAssembly(string assemblyPath)
+    private static int ScanAssembly(string assemblyPath, ReaderParameters readerParams)
     {
         var collected = 0;
         try
         {
-            using var assembly = AssemblyDefinition.ReadAssembly(assemblyPath, DeferredReaderParams);
+            using var assembly = AssemblyDefinition.ReadAssembly(assemblyPath, readerParams);
             foreach (var module in assembly.Modules)
             {
                 if (!module.AssemblyReferences.Any(r => HarmonyVersion.SupportedVersions.Any(h => h.Name == r.Name)))
@@ -165,7 +166,7 @@ internal static class CoreClrInliningPrescanner
         {
             if (!SpecsByAssembly.TryGetValue(assemblyName, out var list))
             {
-                list = new List<PatchTargetSpec>();
+                list = [];
                 SpecsByAssembly[assemblyName] = list;
             }
             list.Add(spec);

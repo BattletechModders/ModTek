@@ -1,25 +1,30 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\CommonBattleTech.props" />
+  <Import Project="..\CommonGameTargetFrameworks.props" />
 
   <PropertyGroup>
     <!-- Suppress warnings for fields never assigned to (e.g. json deserialization works via reflection, not direct assignment)  -->
     <NoWarn>$(NoWarn);CS0649</NoWarn>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
   </PropertyGroup>
 
-  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModTekLibDir)" />
-    <Copy SourceFiles="@(Asset)" DestinationFolder="$(BattleTechGameDir)\Mods\ModTek\" />
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(DeployGameDir)' != ''">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployGameDir)\$(ModTekLibPath)" />
+    <Copy SourceFiles="$(OutDir)Newtonsoft.Json.dll" DestinationFolder="$(DeployGameDir)\$(ModTekLibPath)" />
+    <Copy SourceFiles="@(Asset)" DestinationFolder="$(DeployGameDir)\$(ModTekDeployPath)" />
   </Target>
 
   <ItemGroup>
     <!-- Allows to access internal and private members without Harmony Traverse, do not use if inheriting from classes made public -->
     <PackageReference Include="Krafs.Publicizer" />
+    <PackageReference Include="GitVersion.MsBuild">
+      <PrivateAssets>All</PrivateAssets>
+    </PackageReference>
     <!-- Main game library, best to publicize it to access internals easily and efficently -->
     <Publicize Include="Assembly-CSharp" />
     <!-- Sometimes compiler generated members are called the same as normal members in compiled code and C# can't distinguish them -->
     <Publicize Include="UnityEngine.CoreModule" IncludeCompilerGeneratedMembers="false" />
-    <!-- Avoid overriding publicizied methods by not publicizing them in the first place -->
-    <Publicize Include="Newtonsoft.Json" IncludeVirtualMembers="false" IncludeCompilerGeneratedMembers="false" />
+    <!-- Access JsonPath internals used by AdvJSONMerge -->
+    <Publicize Include="Newtonsoft.Json" MemberPattern="^Newtonsoft\.Json\.Linq\.JsonPath\." />
     <!-- Member-level publicize for CoreClrInliningFix to hook HarmonyLib.PatchFunctions.UpdateWrapper without reflection -->
     <Publicize Include="0Harmony:HarmonyLib.PatchFunctions.UpdateWrapper" />
   </ItemGroup>
@@ -42,14 +47,7 @@
     <Reference Include="Assembly-CSharp-firstpass">
       <Private>False</Private>
     </Reference>
-    
-    <Reference Include="System.Data" Condition="'$(ModTekTarget)' != 'u7'">
-      <Private>False</Private>
-    </Reference>
-    <Reference Include="System.Xml" Condition="'$(ModTekTarget)' != 'u7'">
-      <Private>False</Private>
-    </Reference>
-    
+
     <Reference Include="Dapper.Unity">
       <Private>False</Private>
     </Reference>
@@ -59,10 +57,9 @@
     <Reference Include="Mono.Data.Sqlite">
       <Private>False</Private>
     </Reference>
-    <Reference Include="Newtonsoft.Json">
-      <Private>False</Private>
-    </Reference>
-    
+
+    <PackageReference Include="Newtonsoft.Json" />
+
     <Reference Include="Unity.TextMeshPro">
       <Private>False</Private>
     </Reference>
@@ -72,16 +69,13 @@
     <Reference Include="UnityEngine.AssetBundleModule">
       <Private>False</Private>
     </Reference>
-    <Reference Include="UnityEngine.TypeRegistryModule" Condition="'$(ModTekTarget)' == 'u7'">
-      <Private>False</Private>
-    </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <Private>False</Private>
     </Reference>
-    <Reference Include="UnityEngine.UI">
+    <Reference Include="UnityEngine.TypeRegistryModule" Condition="Exists('$(SourceManagedDir)\UnityEngine.TypeRegistryModule.dll')">
       <Private>False</Private>
     </Reference>
-    <Reference Include="UnityEngine.UnityWebRequestWWWModule">
+    <Reference Include="UnityEngine.UI">
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.VideoModule">
@@ -94,12 +88,6 @@
     <Asset Include="modtekassetbundle" CopyToOutputDirectory="PreserveNewest" />
     <Asset Include="$(ProjectDir)\..\INSTALL.md" CopyToOutputDirectory="PreserveNewest" />
     <Asset Include="$(ProjectDir)\..\LICENSE" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <!-- helpful direct access to resources in BT, might trigger IDE indexing -->
-  <ItemGroup>
-    <None Include="$(BattleTechGameDir)\Mods\.modtek\*.txt;$(BattleTechGameDir)\Mods\.modtek\*.log"  LinkBase=".modtek" />
-<!--    <None Include="$(BattleTechGameDir)\BattleTech_Data\StreamingAssets\data\**\*.json;$(BattleTechGameDir)\BattleTech_Data\StreamingAssets\data\**\*.csv" LinkBase="BattleTech_Data"/>-->
   </ItemGroup>
 
   <ItemGroup>

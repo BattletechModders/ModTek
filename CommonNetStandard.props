@@ -1,7 +1,7 @@
 ﻿<!--
 required to make netstandard2.0 compilation work:
 - don't use managed directory via AssemblySearchPaths
-- don't specify libs explicitly using DisableImplicitFrameworkReferences
+- let the SDK supply implicit framework references
 -->
 <Project>
   <Import Project=".\CommonBase.props" />

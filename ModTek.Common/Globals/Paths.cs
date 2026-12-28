@@ -43,7 +43,6 @@ internal static class Paths
     internal static readonly string InjectorsDirectory = Path.Combine(ModTekDirectory, "Injectors");
     internal static readonly string PreloaderConfigFile = Path.Combine(ModTekDirectory, "ModTekPreloader.config.json");
     internal static readonly string PreloaderConfigDefaultsFile = Path.Combine(ModTekDirectory, "ModTekPreloader.config.help.json");
-    internal static readonly string AssembliesOverrideDirectory = Path.Combine(ModTekDirectory, "AssembliesOverride");
     internal static readonly string ModTekLibDirectory = Path.Combine(ModTekDirectory, "lib");
     internal static readonly string HarmonyLogFile = Path.Combine(DotModTekDirectory, "HarmonyFileLog.log");
     internal static readonly string PreloaderLogFile = Path.Combine(DotModTekDirectory, "ModTekPreloader.log");

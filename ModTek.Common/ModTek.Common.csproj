@@ -5,7 +5,8 @@
     <ItemGroup>
       <LibFiles Include="$(OutDir)*.dll" />
     </ItemGroup>
-    <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekLibDir)" />
+    <Copy Condition="'$(U2018DeployGameDir)' != ''" SourceFiles="@(LibFiles)" DestinationFolder="$(U2018DeployGameDir)\$(ModTekLibPath)" />
+    <Copy Condition="'$(U7DeployGameDir)' != ''" SourceFiles="@(LibFiles)" DestinationFolder="$(U7DeployGameDir)\$(ModTekLibPath)" />
   </Target>
 
   <PropertyGroup>

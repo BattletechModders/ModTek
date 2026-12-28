@@ -1,34 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="..\CommonBattleTech.props" />
-
   <PropertyGroup>
     <TargetFramework>net472</TargetFramework>
     <RootNamespace>ModTek.Preloader</RootNamespace>
   </PropertyGroup>
+  <Import Project="..\CommonBase.props" />
+  <Import Project="..\CommonGameTargetFramework.props" />
 
-  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
-    <ItemGroup>
-      <LibFiles Include="$(OutDir)*.dll" />
-    </ItemGroup>
-    <Copy SourceFiles="@(LibFiles)" DestinationFolder="$(ModTekMonoLibDir)" />
-  </Target>
-
-  <!-- Unity Mono needs the netstandard facade in its DLL search path without shadowing newer Unity 6+ netstandard.dll -->
-  <Target Name="NetStandardFetch" BeforeTargets="ResolveReferences" Condition="!Exists('$(ModTekMonoLibDir)fallback\netstandard.dll')">
-    <DownloadFile
-      SourceUrl="https://github.com/BattletechModders/MonoLibs/raw/refs/heads/main/unityjit/Facades/netstandard.dll"
-      DestinationFolder="$(ModTekMonoLibDir)fallback\" />
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory" Condition="'$(DeployGameDir)' != ''">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(DeployGameDir)\$(ModTekLibPath)" />
   </Target>
 
   <ItemGroup>
-    <PackageReference Include="HarmonyX" />
+    <PackageReference Include="HarmonyX">
+      <PrivateAssets>All</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\ModTek.Common\ModTek.Common.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Injectors\ModTek.Injectors.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\ModTek.Preloader\ModTek.Preloader.csproj" Private="false" ExcludeAssets="all" />
-    <!-- building the framework platform should also (re)build the Harmony shims that get copied next to it -->
+    <!-- building the Mono preloader should also (re)build the Harmony shims that get copied next to it -->
     <ProjectReference Include="..\HarmonyXInterop\Harmony109Interop\Harmony109Interop.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\HarmonyXInterop\Harmony12Interop\Harmony12Interop.csproj" Private="false" ExcludeAssets="all" />
     <ProjectReference Include="..\HarmonyXInterop\HarmonyXInterop\HarmonyXInterop.csproj" Private="false" ExcludeAssets="all" />

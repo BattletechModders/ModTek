@@ -4,7 +4,7 @@
 > **Note**
 > Verify the integrity of game files (Steam/GOG), to make sure you don't have old-style injected files lying around.
 > ModTek v3 or later does **not** have a `ModTekInjector.exe` anymore, and instead it uses 
-> [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge), which is based on hooking via native libraries (configured via `doorstop_config.ini` for drop-in compatibility).
+> [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge).
 > OS platforms (Windows, Linux, Mac) and game distribution platforms (Steam, GOG) are supported.
 
 
@@ -15,7 +15,7 @@
 Installation of ModTek is straightforward for Windows. You download the `ModTek.zip` file and extract it to the directory of the game.
 
 1. Download the [latest stable release from github](https://github.com/BattletechModders/ModTek/releases).
-1. Extract the contents of the zip as-is to `BATTLETECH/` so that the `Mods/` folder in the zip appears as `BATTLETECH/Mods/` and the [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) files (`winhttp.dll`, `doorstop_config.ini`, etc.) appear directly under `BATTLETECH/`.
+1. Extract the contents of the zip as-is to `BATTLETECH/` so that the `Mods/` folder in the zip appears as `BATTLETECH/Mods/` and the [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) files (`winhttp.dll`, `battlehinge_config.ini`, etc.) appear directly under `BATTLETECH/`.
 
 > **Note**
 > `BATTLETECH/` refers to the installation folder where `BattleTech.exe` can be found.
@@ -119,4 +119,4 @@ ModTek 0.7.6 or higher can be enabled or disabled from within the in-game mods m
 
 [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) provides a set of files that load ModTek across Unity Mono and Unity 7 CoreCLR without modifying the game files.
 The old way was asking the user to run a `ModTekInjector.exe` manually, which modified the game so it loaded ModTek.
-In cases of updates, the old way required the user to "verify" the game files and re-install mods, but using BattleHinge this is not necessary anymore. Configuration still uses `doorstop_config.ini` for drop-in compatibility.
+In cases of updates, the old way required the user to "verify" the game files and re-install mods, but using BattleHinge this is not necessary anymore.

@@ -15,16 +15,25 @@ Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtim
     - Run injectors from dotnet/msbuild thanks to netstandard2.0 -> still highly experimental
     - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
+- Unity 7 .NET CoreCLR support is mainly compile-time to keep merge conflicts and concept divergence to a minimum with
+  the BTUCU project. Runtime support and proper U7 support is currently only found
+  in the BTUCU ModTek fork at https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek
 
 ## 5.0 - CptMoore, InternetDadCo
 
 For users:
-- Replaced UnityDoorstop with [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge).
+- Replaced UnityDoorstop with [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge), a new Unity hook that supports CoreCLR from Unity7.
+  - BattleHinge reads `battlehinge_config.ini` instead of `doorstop_config.ini`.
 - Fixed (custom) soundbanks not unloading correctly.
+- Fixed logging deadlock if under pressure.
+- Fixed Linux `run.sh` hanging when Steam's overlay library (`gameoverlayrenderer.so`) was inherited through `LD_PRELOAD`.
 
 For modders:
-- Added support for Unity 6 Mono and Unity 7 .NET 10 CoreCLR builds, alongside retail Unity 2018 Mono. Follow the [BattleTech-UCU project](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU) for more information.
 - `NullableLogger` level logging is now a no-op outside Unity, allowing code that uses it to run in unit tests.
+- ModTek now ships and loads Newtonsoft.Json 13.0.4 and replaces the game-provided Newtonsoft.Json 10.0.3
+- Support for netstandard2 HarmonyX Emit.Label references.
+- Injector assemblies now must have file names ending with `Injector.dll`.
+- Removed support for `Mods/ModTek/AssembliesOverride/`.
 
 ## 4.5 - CptMoore
 

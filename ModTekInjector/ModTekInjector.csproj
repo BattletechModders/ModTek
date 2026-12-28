@@ -2,22 +2,14 @@
   <Import Project="..\CommonNetStandard.props" />
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BattleTechGameDir)\Mods\ModTek\Injectors\" />
+    <Copy Condition="'$(U2018DeployGameDir)' != ''" SourceFiles="$(TargetPath)" DestinationFolder="$(U2018DeployGameDir)\$(ModTekInjectorsPath)" />
+    <Copy Condition="'$(U7DeployGameDir)' != ''" SourceFiles="$(TargetPath)" DestinationFolder="$(U7DeployGameDir)\$(ModTekInjectorsPath)" />
   </Target>
 
   <ItemGroup>
-    <!-- we only need Mono.Cecil, but HarmonyX pins the version we need  -->
-    <PackageReference Include="HarmonyX">
+    <PackageReference Include="Mono.Cecil">
       <PrivateAssets>All</PrivateAssets>
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <Reference Include="Mono.Cecil">
-      <Private>False</Private>
-    </Reference>
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- the injector requires the ModTek.dll to be built and accessible -->
-    <ProjectReference Include="..\ModTek\ModTek.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 </Project>

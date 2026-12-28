@@ -3,64 +3,85 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
-using ModTek.Common;
 using ModTek.Common.Utils;
+using ModTek.Preloader.AssemblyResolution;
 using ModTek.Preloader.Harmony12X;
 
 namespace ModTek.Preloader;
 
 internal class CoreClrPlatform : IPreloaderPlatform
 {
-    private readonly CoreClrAssemblyResolver _assemblyResolver;
-    private readonly string _coreClrLibDirectory;
-    private readonly string _libDirectory;
-    private DynamicShimInjector _shimInjector;
+    private readonly AssemblyResolver _resolver;
+    private bool _resolverInstalled;
 
-    internal CoreClrPlatform(CoreClrAssemblyResolver assemblyResolver, string coreClrLibDirectory, string libDirectory)
+    private CoreClrPlatform(AssemblyResolver resolver)
     {
-        _assemblyResolver = assemblyResolver;
-        _coreClrLibDirectory = coreClrLibDirectory;
-        _libDirectory = libDirectory;
-        DirectoryLayout = AssemblyDirectoryLayout.ForCoreClr10(coreClrLibDirectory);
+        _resolver = resolver;
     }
 
-    public AssemblyDirectoryLayout DirectoryLayout { get; }
+    internal static void Run()
+    {
+        var resolver = new AssemblyResolver();
+        var platform = new CoreClrPlatform(resolver);
+        platform.InstallResolver();
+        RunCore(platform);
+    }
 
-    public bool EnforcesAccessChecks => true;
+    // JIT resolves assembly references when compiling a method, before its code runs; keep this no-inlined so the
+    // caller's assembly setup runs first.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RunCore(CoreClrPlatform platform)
+    {
+        Loader.Preloader.Run(platform);
+    }
+
+    private void InstallResolver()
+    {
+        if (_resolverInstalled)
+        {
+            return;
+        }
+        _resolverInstalled = true;
+        AssemblyLoadContext.Default.Resolving += Resolve;
+    }
+
+    private Assembly Resolve(AssemblyLoadContext context, AssemblyName assemblyName)
+    {
+        return _resolver.Resolve(
+            assemblyName,
+            (path, _) => context.LoadFromAssemblyPath(path)
+        );
+    }
+
+    public bool RequiresCoreClrModRewrites => true;
+
+    public AssemblyResolver Resolver => _resolver;
 
     public void RunInjectors()
     {
-        InjectorsLoadContext.Run(_coreClrLibDirectory, _libDirectory);
+        InjectorsLoadContext.Run();
     }
 
-    public void RegisterShimPatches(DynamicShimInjector shimInjector)
+    public void RegisterShimPatches()
     {
-        _shimInjector = shimInjector;
-        CoreClrShimPatches.Register(shimInjector);
+        CoreClrShimPatches.Register(_resolver);
         CoreClrInliningPrescanner.Setup();
-        AssemblyOriginalPathTracker.SetupAssemblyResolve(this);
-    }
-
-    public Assembly LoadResolvedOriginalAssembly(string assemblyPath)
-    {
-        return AssemblyLoadContext.Default.LoadFromAssemblyPath(assemblyPath);
-    }
-
-    public void RegisterAdditionalOriginalPathResolvers(Func<AssemblyName, Func<string, Assembly>, Assembly> tryResolve)
-    {
-        // Assembly.LoadFile creates an isolated load context on CoreCLR, so resolve siblings into the default one
-        AssemblyLoadContext.Default.Resolving += (context, resolvingName) => tryResolve(resolvingName, context.LoadFromAssemblyPath);
     }
 
     public Assembly LoadIntoDefaultContext(string file, bool applyShim = true)
     {
-        if (applyShim && _shimInjector != null)
+        if (applyShim)
         {
-            _shimInjector.InjectShimIfNecessary(ref file);
+            _resolver.InjectShimIfNecessary(ref file);
+        }
+        else
+        {
+            file = Path.GetFullPath(file);
         }
         var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(file);
-        _assemblyResolver.Register(assembly);
+        _resolver.RegisterPreloaded(assembly);
         return assembly;
     }
 

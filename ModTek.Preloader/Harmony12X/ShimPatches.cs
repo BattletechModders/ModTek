@@ -1,25 +1,25 @@
 using System;
-using System.IO;
 using System.Reflection;
 using HarmonyLib;
 using ModTek.Common.Globals;
 using ModTek.Common.Logging;
 using ModTek.Common.Utils;
+using ModTek.Preloader.AssemblyResolution;
 using ModTek.Preloader.Loader;
 
 namespace ModTek.Preloader.Harmony12X;
 
-internal static class ShimInjectorPatches
+internal static class ShimPatches
 {
-    private static DynamicShimInjector _shimInjector;
+    private static AssemblyResolver _resolver;
 
     internal static void Register(
-        DynamicShimInjector shimInjector,
+        AssemblyResolver resolver,
         MethodBase locationGetter,
         MethodBase codeBaseGetter,
         params Type[] loadPatchTypes)
     {
-        _shimInjector = shimInjector;
+        _resolver = resolver;
 
         {
             var filter = Config.Instance.Harmony12XLogChannelFilter;
@@ -47,14 +47,14 @@ internal static class ShimInjectorPatches
             {
                 harmony.Patch(
                     locationGetter,
-                    prefix: new HarmonyMethod(typeof(ShimInjectorPatches), nameof(OriginalLocation))
+                    prefix: new HarmonyMethod(typeof(ShimPatches), nameof(OriginalLocation))
                 );
             }
             if (codeBaseGetter != null)
             {
                 harmony.Patch(
                     codeBaseGetter,
-                    prefix: new HarmonyMethod(typeof(ShimInjectorPatches), nameof(OriginalCodeBase))
+                    prefix: new HarmonyMethod(typeof(ShimPatches), nameof(OriginalCodeBase))
                 );
             }
         }
@@ -62,38 +62,18 @@ internal static class ShimInjectorPatches
 
     internal static void InjectPath(ref string assemblyFile)
     {
-        try
+        if (string.IsNullOrEmpty(assemblyFile) || _resolver == null)
         {
-            if (string.IsNullOrEmpty(assemblyFile))
-            {
-                return;
-            }
-
-            assemblyFile = Path.GetFullPath(assemblyFile);
-            if (assemblyFile.StartsWith(Paths.AssembliesShimmedDirectory))
-            {
-                return;
-            }
-            // never shim the preloader's own dependencies
-            if (assemblyFile.StartsWith(Paths.ModTekLibDirectory))
-            {
-                return;
-            }
-
-            AssemblyOriginalPathTracker.AddAssemblyPathsInSameDirectory(assemblyFile);
-            _shimInjector.InjectShimIfNecessary(ref assemblyFile);
+            return;
         }
-        catch (Exception e)
-        {
-            Logger.Main.Log("Exception injecting shim: " + e);
-        }
+        _resolver.InjectShimIfNecessary(ref assemblyFile);
     }
 
     internal static void InjectBytes(ref byte[] rawAssembly)
     {
         try
         {
-            _shimInjector.InjectShimIfNecessary(ref rawAssembly);
+            _resolver?.ShimService?.InjectShimIfNecessary(ref rawAssembly);
         }
         catch (Exception e)
         {

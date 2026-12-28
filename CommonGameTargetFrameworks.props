@@ -1,0 +1,10 @@
+<!-- Project that build for all targets independently -->
+<Project>
+  <Import Project=".\CommonBase.props" />
+
+  <PropertyGroup>
+    <TargetFrameworks>net472;net10.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <Import Project=".\CommonGameTargetFramework.props" />
+</Project>
