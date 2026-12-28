@@ -9,6 +9,8 @@ Just use standard GitHub practices in creating a fork and creating a pull reques
 
 ## Code contributions
 
+> If you do not want to work off a branch that has AI in it, switch to the `pre-ai` branch.
+
 These guidelines apply to all contributions, including AI-generated code.
 Code includes configuration, e.g. csproj files.
 
