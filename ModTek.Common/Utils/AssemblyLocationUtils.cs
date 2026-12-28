@@ -56,8 +56,20 @@ internal static class AssemblyLocationUtils
         return assembly.Location;
     }
 
+    [ThreadStatic]
+    private static Assembly _reading;
+
     private static ModTekInternalShimmedLocationAttribute GetShimmedLocationAttribute(Assembly assembly)
     {
+        // Reading the attribute binds the type of every assembly attribute. When one can't bind, .NET's LoadFrom resolve
+        // handler asks for this assembly's Location, which is patched to come here again: without this, a stack overflow.
+        if (_reading == assembly)
+        {
+            return null;
+        }
+
+        var outer = _reading;
+        _reading = assembly;
         try
         {
             return assembly.GetCustomAttribute<ModTekInternalShimmedLocationAttribute>();
@@ -65,6 +77,10 @@ internal static class AssemblyLocationUtils
         catch
         {
             return null;
+        }
+        finally
+        {
+            _reading = outer;
         }
     }
 }
