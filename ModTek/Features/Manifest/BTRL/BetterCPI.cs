@@ -7,7 +7,7 @@ namespace ModTek.Features.Manifest.BTRL;
 
 internal class BetterCPI
 {
-    private List<string> OwnedContentPacks = new();
+    private ContentPackIndex GamePackIndex;
     private Dictionary<string, string> BaseResourceMap = new();
     private readonly Dictionary<string, string> ModsResourceMap = new(); // resourceId, contentPackName
     private readonly Dictionary<string, string> ModsTypeMap = new(); // resourceId, resourceType
@@ -17,12 +17,13 @@ internal class BetterCPI
     internal void TryFinalizeDataLoad(ContentPackIndex packIndex, Dictionary<string, string> resourceMap)
     {
         BaseResourceMap = resourceMap;
-        OwnedContentPacks = packIndex.GetOwnedContentPacks();
-        var AllContentPacksLoaded = packIndex.AllContentPacksLoaded();
-        AllContentPacksOwned = AllContentPacksLoaded && packIndex.AreContactPacksOwned(packIndex.GetAllLoadedContentPackIds());
-        if (AllContentPacksLoaded)
+        GamePackIndex = packIndex;
+        var allContentPacksLoaded = packIndex.AllContentPacksLoaded();
+        AllContentPacksOwned = allContentPacksLoaded && packIndex.AreContactPacksOwned(packIndex.GetAllLoadedContentPackIds());
+        if (allContentPacksLoaded)
         {
-            Log.Main.Info?.LogIf(OwnedContentPacks.Count > 0, "Owned content packs: " + OwnedContentPacks.AsTextList());
+            var ownedContentPacks = packIndex.GetOwnedContentPacks();
+            Log.Main.Info?.LogIf(ownedContentPacks.Count > 0, "Owned content packs: " + ownedContentPacks.AsTextList());
         }
     }
 
@@ -47,20 +48,21 @@ internal class BetterCPI
         // make sure vanilla checks have precedence
         if (BaseResourceMap.TryGetValue(resourceId, out var brmContentPackName))
         {
-            if (!OwnedContentPacks.Contains(brmContentPackName))
-            {
-                return false;
-            }
+            return IsContentPackOwned(brmContentPackName);
         }
-        else if (ModsResourceMap.TryGetValue(resourceId, out var mrmContentPackName))
+
+        if (ModsResourceMap.TryGetValue(resourceId, out var mrmContentPackName))
         {
-            if (!OwnedContentPacks.Contains(mrmContentPackName))
-            {
-                return false;
-            }
+            return IsContentPackOwned(mrmContentPackName);
         }
 
         return true;
+    }
+
+    // dynamically check if the content pack is still owned or not (allows changing it while the game runs)
+    private bool IsContentPackOwned(string contentPackName)
+    {
+        return GamePackIndex != null && GamePackIndex.IsContentPackOwned(contentPackName, strict: true);
     }
 
     internal void PatchMDD(ContentPackIndex packIndex)
