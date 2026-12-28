@@ -35,8 +35,11 @@ jobs:
         package_target "$BATTLETECH_DIR" "$DIST_DIR/ModTek.zip"
       release-notes: |
         > **Note**
-        > **ModTekInjector.exe was replaced by [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge)**.
-        > Injectors must not be run manually, that is now done by the `ModTekPreloader` automatically during the games startup.
+        > - ModTek now uses [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge) to hook into the game.
+        > - ModTek from this repo does NOT yet fully support Unity 7, for proper support visit
+        >   [BT-UCU](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleTech-UCU).
+        > - ModTek is using extensive AI assistance to accelerate modernization, maintenance, and feature development.
 
-        `ModTek.zip` contains ModTek for the retail Unity 2018.4/Mono game. Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
+        `ModTek.zip` contains ModTek for the retail BattleTech (Unity 2018) game.
+        Unzip the contents into your game's location, so that `winhttp.dll` appears in the same folder as `BattleTech.exe`.
         See [Changes](https://github.com/BattletechModders/ModTek/blob/master/CHANGES.md) and [Readme](https://github.com/BattletechModders/ModTek/blob/master/README.md).
