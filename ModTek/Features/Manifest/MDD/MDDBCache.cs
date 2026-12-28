@@ -44,11 +44,14 @@ internal class MDDBCache
         {
             try
             {
-                CachedItems = ModTekCacheStorage.ReadFrom<List<CacheKeyValue>>(PersistentFilePath)
-                    .ToDictionary(kv => kv.Key, kv => kv.Value);
-                MetadataDatabase.ReloadFromDisk();
-                Log.Main.Info?.Log("MDDBCache: Loaded.");
-                return;
+                var cacheFile = ModTekCacheStorage.ReadFrom<MDDBCacheFile>(PersistentFilePath);
+                if (cacheFile.Version == MDDBCacheFile.CurrentVersion)
+                {
+                    CachedItems = cacheFile.Items.ToDictionary(kv => kv.Key, kv => kv.Value);
+                    MetadataDatabase.ReloadFromDisk();
+                    Log.Main.Info?.Log("MDDBCache: Loaded.");
+                    return;
+                }
             }
             catch (Exception e)
             {
@@ -90,7 +93,7 @@ internal class MDDBCache
 
             if (hasChanges)
             {
-                ModTekCacheStorage.WriteTo(CachedItems.ToList(), PersistentFilePath);
+                ModTekCacheStorage.WriteTo(new MDDBCacheFile { Items = CachedItems.ToList() }, PersistentFilePath);
                 Log.Main.Info?.Log($"MDDBCache: Saved to {PersistentFilePath}.");
                 hasChanges = false;
             }
@@ -127,17 +130,20 @@ internal class MDDBCache
         {
             Log.Main.Info?.Log($"MDDBCache: Indexing {entry.ToShortString()}");
             MDDBIndexer.InstantiateResourceAndUpdateMDDB(entry, json);
+            if (!entry.IsVanillaOrDlc())
+            {
+                CachedItems[key] = FileVersionTuple.From(entry);
+            }
         }
         catch (Exception e)
         {
+            // keep it out of the cache, so indexing is tried again on the next start,
+            // e.g. a contract fails as long as the mod adding its contract type doesn't load
+            CachedItems.Remove(key);
             Log.Main.Info?.Log($"MDDBCache: Exception when indexing {entry.ToShortString()}", e);
         }
         sw.Stop();
         Log.Main.Info?.LogIfSlow(sw, "InstantiateResourceAndUpdateMDDB", 10000); // every 10s log total and reset
-        if (!entry.IsVanillaOrDlc())
-        {
-            CachedItems[key] = FileVersionTuple.From(entry);
-        }
     }
 
     private readonly HashSet<CacheKey> IgnoredItems = new();

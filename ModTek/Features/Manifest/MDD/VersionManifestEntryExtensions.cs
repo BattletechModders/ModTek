@@ -39,7 +39,7 @@ internal static class VersionManifestEntryExtensions
     }
 
     // lazily call GetLastWriteTimeUtc, as a proper UpdatedOn is only required when merging or indexing
-    internal static readonly DateTime UpdatedOnLazyTracking = DateTime.MinValue;
+    internal static readonly DateTime UpdatedOnLazyTracking = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
     internal static DateTime GetUpdatedOnForTracking(this VersionManifestEntry entry)
     {
         var value = entry.UpdatedOn;
