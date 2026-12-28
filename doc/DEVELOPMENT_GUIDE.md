@@ -8,7 +8,8 @@ it is heavily focused on DLL mods but some parts can still be applied to the JSO
 
 ## .NET Development
 
-BattleTech is based on Unity 2018.4.2 with Mono based on .NET Framework 4.7.2 .
+BattleTech is based on Unity 2018.4.2 with Mono based on .NET Framework 4.7.2.
+Unity 7 / CoreCLR (BT-UCU) builds use .NET 10.
 Microsoft still supports the mentioned .NET version with its latest development tools.
 
 ### Rider or Visual Studio with Resharper
@@ -27,7 +28,10 @@ Rider is part of the family of products covering IntellJ, WebStorm, etc.. if you
 
 ### BATTLETECH Location
 
-All mods need to know where to find the game' assemblies, this is done by setting the project property `BattleTechGameDir` to point to the game's directory.
+All mods need to know where to find the game' assemblies, this is done by setting the project property `BattleTechGameDir` to point to the Unity 2018.4 / Mono game directory.
+For Unity 7 / CoreCLR builds (BT-UCU), also set `BattleTechU7GameDir`.
+At least one must be set, and every configured directory must exist.
+The mod template builds `net472` when `BattleTechGameDir` is set, `net10.0` when `BattleTechU7GameDir` is set, and both when both are set.
 Instead of configuring it per project, on can set the property in a special file called `Directory.Build.props`.
 When a projects gets opened/built, the build tools search for such a file in the current directory and any parent directory.
 So usually a developer sets this file up only once in a directory where all sources are located somewhere below
@@ -38,6 +42,8 @@ Example contents
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <BattleTechGameDir>C:\Games\Steam\SteamApps\common\BATTLETECH\</BattleTechGameDir>
+    <!-- Optional, uncomment to also build for Unity 7 / CoreCLR (BT-UCU). -->
+    <!-- <BattleTechU7GameDir>C:\Games\Steam\SteamApps\common\BATTLETECH-UCU\</BattleTechU7GameDir> -->
   </PropertyGroup>
 </Project>
 ```

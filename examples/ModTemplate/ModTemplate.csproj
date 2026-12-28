@@ -1,22 +1,36 @@
 <!-- Use the modern .NET Sdk csproj style, avoids lots of boilerplace configuration -->
 <Project Sdk="Microsoft.NET.Sdk" InitialTargets="ValidateBattleTechGameDir">
-  <!-- Check if the BattleTechGameDir variable is correctly set -->
-  <Target Name="ValidateBattleTechGameDir" Condition="'$(BattleTechGameDir)' == '' Or !Exists('$(BattleTechGameDir)')">
-    <Error Text="BattleTechGameDir variable not set properly" />
+
+  <!-- Allow the mods to be build for multiple versions of BattleTech:
+    net472: Unity 2018.4 / Mono (retail BattleTech)
+    net10.0: Unity 7 / CoreCLR (requires a BT-UCU installation)
+  -->
+  <PropertyGroup>
+    <TargetFrameworks Condition="'$(BattleTechGameDir)' != ''">;net472</TargetFrameworks>
+    <TargetFrameworks Condition="'$(BattleTechU7GameDir)' != ''">$(TargetFrameworks);net10.0</TargetFrameworks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- Select the game directories by target framework -->
+    <GameDir Condition="'$(TargetFramework)' == 'net472'">$(BattleTechGameDir)</GameDir>
+    <GameDir Condition="'$(TargetFramework)' == 'net10.0'">$(BattleTechU7GameDir)</GameDir>
+    <!-- Detect the Managed directory cross-platform and cross-unity compatible -->
+    <ManagedDir>$(GameDir)\BattleTech_Data\Managed</ManagedDir>
+    <ManagedDir Condition="!Exists('$(ManagedDir)')">$(GameDir)\Data\Managed</ManagedDir>
+    <ManagedDir Condition="!Exists('$(ManagedDir)')">$(GameDir)\Managed</ManagedDir>
+    <AssemblySearchPaths>$(AssemblySearchPaths);$(ManagedDir)</AssemblySearchPaths>
+  </PropertyGroup>
+  <!-- Each game directory is optional, but at least one must be set and any configured one must exist -->
+  <Target Name="ValidateBattleTechGameDir">
+    <Error Condition="'$(BattleTechGameDir)' == '' And '$(BattleTechU7GameDir)' == ''" Text="At least one of BattleTechGameDir or BattleTechU7GameDir (BT-UCU) must be set" />
+    <Error Condition="'$(TargetFramework)' != '' And !Exists('$(GameDir)')" Text="Game directory not found for $(TargetFramework): $(GameDir)" />
+    <Error Condition="'$(TargetFramework)' != '' And !Exists('$(ManagedDir)')" Text="Managed directory not found for $(TargetFramework): $(ManagedDir)" />
   </Target>
 
   <PropertyGroup>
     <!-- All mods and utilites are libraries and produce a dll -->
     <OutputType>Library</OutputType>
-    <!-- The latest BattleTech game version uses .NET Framework 4.7.2, newer target frameworks won't work -->
-    <TargetFramework>net472</TargetFramework>
-    <!-- Set to a modern version, some newer language feature are not available in combination with .NET Framework -->
+    <!-- Set to a modern version, some newer language features are not available in combination with .NET Framework but most are -->
     <LangVersion>15</LangVersion>
-    <!-- Use game/Unity assemblies from the BattleTech Managed directory -->
-    <AssemblySearchPaths>
-      {HintPathFromItem};
-      $(BattleTechGameDir)\BattleTech_Data\Managed
-    </AssemblySearchPaths>
     <!-- embed symbols into the dll -->
     <DebugType>embedded</DebugType>
     <!-- ignore some warning -->
@@ -33,10 +47,10 @@
   </ItemGroup>
   -->
 
-  <!-- Copy the mod dll to the BT game dir if the mod directory exists there -->
-  <Target Condition="Exists('$(BattleTechGameDir)\Mods\$(ProjectName)\')" Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(BattleTechGameDir)\Mods\$(ProjectName)\" />
-    <Copy SourceFiles="mod.json" DestinationFolder="$(BattleTechGameDir)\Mods\$(ProjectName)\" />
+  <!-- Copy the mod dll to the game dir for the selected target framework if the mod directory exists there -->
+  <Target Condition="'$(GameDir)' != '' And Exists('$(GameDir)\Mods\$(ProjectName)\')" Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(GameDir)\Mods\$(ProjectName)\" />
+    <Copy SourceFiles="mod.json" DestinationFolder="$(GameDir)\Mods\$(ProjectName)\" />
   </Target>
 
   <ItemGroup>

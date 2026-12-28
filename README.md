@@ -27,7 +27,7 @@ Since BattleTech 1.7, HBS introduced their own mod-loader, which is based on an 
 
 - [Writing ModTek DLL mods](doc/MOD_DLL.md)
 - [Development Guide](doc/DEVELOPMENT_GUIDE.md)
-- [Preloader and Injectors](doc/PRELOADER.md)
+- [Injectors](doc/INJECTORS.md)
 - [Logging with ModTek](doc/LOGGING.md)
 - [HarmonyX Support](doc/HARMONY12X.md)
 

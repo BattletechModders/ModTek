@@ -28,7 +28,7 @@ Copy the mod template found in the same directory as the following csproj file: 
 
 Open your copy of the mod template with Visual Studio or Rider, it will complain about not finding the BattleTech directory.
 
-Copy [CHANGEME.Directory.Build.props](../CHANGEME.Directory.Build.props) as `Directory.Build.props` to your template copy and modify its contents to so that the BattleTechGameDir variable points to your BattleTech installation directory.
+Copy [CHANGEME.Directory.Build.props](../CHANGEME.Directory.Build.props) as `Directory.Build.props` to your template copy and modify its contents so that `BattleTechGameDir` (Unity 2018.4 / Mono) and/or `BattleTechU7GameDir` (Unity 7 / CoreCLR) points to your game installation directory. At least one is required; the template builds `net472` and/or `net10.0` depending on which are set.
 
 For more best practices see the [Development Guide](DEVELOPMENT_GUIDE.md)
 

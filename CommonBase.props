@@ -9,9 +9,9 @@
     <U2018Available Condition="Exists('$(U2018ManagedDir)')">true</U2018Available>
   </PropertyGroup>
   <PropertyGroup Condition="'$(BattleTechU7GameDir)' != ''">
-    <U7ManagedDir>$(BattleTechU7GameDir)\Managed</U7ManagedDir>
+    <U7ManagedDir>$(BattleTechU7GameDir)\BattleTech_Data\Managed</U7ManagedDir>
     <U7ManagedDir Condition="!Exists('$(U7ManagedDir)')">$(BattleTechU7GameDir)\Data\Managed</U7ManagedDir>
-    <U7ManagedDir Condition="!Exists('$(U7ManagedDir)')">$(BattleTechU7GameDir)\BattleTech_Data\Managed</U7ManagedDir>
+    <U7ManagedDir Condition="!Exists('$(U7ManagedDir)')">$(BattleTechU7GameDir)\Managed</U7ManagedDir>
     <U7Available Condition="Exists('$(U7ManagedDir)')">true</U7Available>
   </PropertyGroup>
   <Target Name="ValidateBattleTechGameDir" Condition="'$(U2018Available)' != 'true' And '$(U7Available)' != 'true'">

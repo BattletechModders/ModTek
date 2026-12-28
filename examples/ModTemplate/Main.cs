@@ -8,8 +8,6 @@ public static class Main
     private static readonly ILog s_log = Logger.GetLogger(nameof(ModTemplate));
     public static void Start()
     {
-        s_log.Log("Starting");
-
         // apply all patches that are in classes annotated with [HarmonyPatch]
         Harmony.CreateAndPatchAll(typeof(Main).Assembly);
 
@@ -25,6 +23,10 @@ public static class Main
     static void GetReleaseVersion(ref string __result)
     {
         var old = __result;
-        __result = old + "\nMy Mod Template shows up!";
+#if NET472
+        __result = old + "\nMy Mod Template shows up on Unity 2018!";
+#else
+        __result = old + "\nMy Mod Template shows up on Unity 7!";
+#endif
     }
 }

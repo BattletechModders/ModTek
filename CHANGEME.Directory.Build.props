@@ -4,6 +4,9 @@ Change BattleTechGameDir to point to your game installation.
 -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
+    <!-- Optional: BattleTech standard game installation -->
     <BattleTechGameDir>C:\Games\Steam\SteamApps\common\BATTLETECH\</BattleTechGameDir>
+    <!-- Optional: BattleTech Unity 7 (BT-UCU) game installation -->
+    <!-- <BattleTechU7GameDir>C:\Games\Steam\SteamApps\common\BATTLETECH-UCU\</BattleTechU7GameDir> -->
   </PropertyGroup>
 </Project>

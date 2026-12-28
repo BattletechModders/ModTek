@@ -3,7 +3,7 @@
 Helpful shortcuts:
 - Development setup and conventions: [Development Guide](doc/DEVELOPMENT_GUIDE.md).
 - Contribution requirements, including AI code acceptance: [Contributing](CONTRIBUTING.md).
-- Startup, assembly loading, and injectors: [Preloader and Injectors](doc/PRELOADER.md).
+- Startup, assembly loading, and injectors: [Injectors](doc/INJECTORS.md).
 - Guidelines managed by BattletechModders ModTek for the BTUCU fork are found at: [BTUCU Fork Guide](doc/BTUCU_FORK_GUIDE.md).
 - Mod formats and other documentation: [README](README.md#topics).
 

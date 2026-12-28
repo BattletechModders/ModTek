@@ -1,23 +1,37 @@
-# Preloader and Injectors
+# Injectors
 
-- ModTek is started before the game by
-  [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge).
-  BattleHinge loads early with native libraries, before the game has loaded any .NET
-  assemblies, so injectors can modify the game's assemblies during loading.
-- The preloader runs injectors such as `ModTekInjector`, then preloads injected assemblies
-  and `ModTek.dll`.
-- Preload lookup order:
+ModTek is started before the game by
+[BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge),
+which loads early with native libraries before the game has loaded any .NET assemblies.
+This lets the preloader run injectors such as `ModTekInjector` to modify the game's
+assemblies during loading, and then preload the injected assemblies and `ModTek.dll`.
+
+Preload lookup order, the first assembly load with the same name wins:
   - `Mods/.modtek/AssembliesInjected/` (updated during the preloader run; each assembly
     here is force-loaded during the run)
   - `Mods/ModTek/lib/`
   - `BattleTech_Data/Managed`
-  When the same assembly name is already loaded, the first one loaded wins.
 
-## Injectors
+## ModTekSimpleInjector
 
-- See [ModTekInjector](https://github.com/BattletechModders/ModTek/tree/master/ModTekInjector)
-  or [RogueTechPerfFixes](https://github.com/BattletechModders/RogueTechPerfFixes) for
-  examples of how an injector works.
+`ModTekSimpleInjector` lets you add fields and enum constants to existing game types
+  with XML instead of having to write and build your own injector dlls.
+
+- Place a copy of the [ModTekSimpleInjector.Example.xml](../ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
+  next to `ModTekSimpleInjector.dll` named `ModTekSimpleInjector.<YourMod>.xml`.
+- MOdify it so it injects fields you need.
+
+## Writing your own injector
+
+If the simple injector is not good enough, you can write your own injectors.
+
+Examples:
+- ModTek itself uses [ModTekInjector](https://github.com/BattletechModders/ModTek/tree/master/ModTekInjector)
+  to inject itself into the game process.
+- [RogueTechPerfFixes](https://github.com/BattletechModders/RogueTechPerfFixes) also has an injector
+  that injects itself during the CI/CD build and adds more complicated use cases.
+
+Knowhow:
 - Only assemblies resolved and modified as an `AssemblyDefinition` are loaded into the
   game; use only the resolver interface in `Inject`.
 - Injectors (`*Injector.dll`) are loaded and run in name order from `Mods/ModTek/Injectors/`.

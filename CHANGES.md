@@ -1,39 +1,41 @@
 ﻿# Release notes
 
-All notable changes should be documented in this file.
-Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtime compatibility with mods.
+Remarks:
+- All notable changes facing end-users (including modders) should be documented in this file.
+- Since v2, ModTek adheres to [Semantic Versioning](http://semver.org/) for runtime compatibility with mods.
+- Changes are prefixed with labels from [Conventional Commits](https://www.conventionalcommits.org/).
+  - Breaking changes are indicated with a exclamation mark `!` appended to a label.
 
 ## Known Issues
 
 - Injected assemblies (dlls) are saved to disk during startup, virus scanners could trigger or block this process.
-- Some mods expect the managed assemblies location to be in the `Managed` directory,
-  however injected assemblies are now found under `Mods/.modtek/AssembliesInjected` or loaded directly into memory after injection.
 - The HarmonyX feature works well, however some mods might rely on some buggy Harmony 1.2 behaviors that HarmonyX shims don't replicate.
 - Missing (markdown) documentations:
-  - Injectors in general
-    - How to build an injector
-    - Run injectors from dotnet/msbuild thanks to netstandard2.0 -> still highly experimental
-    - Use of ModTekSimpleInjector [ModTekSimpleInjector.Example.xml](ModTekSimpleInjector/ModTekSimpleInjector.Example.xml)
   - `Logs` section within `mod.json` -> probably unstable API (options and stuff seems to always change)
-- Unity 7 .NET CoreCLR support is mainly compile-time to keep merge conflicts and concept divergence to a minimum with
-  the BTUCU project. Runtime support and proper U7 support is currently only found
-  in the BTUCU ModTek fork at https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek
+- Unity 7 .NET CoreCLR support within ModTek is mainly compile-time to keep merge conflicts
+  and concept divergence to a minimum with the BTUCU project.
+  Runtime support and proper U7 support is currently only found in
+  the BTUCU ModTek fork at https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek
 
 ## 5.0 - CptMoore, InternetDadCo
 
 For users:
-- Replaced UnityDoorstop with [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge), a new Unity hook that supports CoreCLR from Unity7.
-  - BattleHinge reads `battlehinge_config.ini` instead of `doorstop_config.ini`.
-- Fixed (custom) soundbanks not unloading correctly.
-- Fixed logging deadlock if under pressure.
-- Fixed Linux `run.sh` hanging when Steam's overlay library (`gameoverlayrenderer.so`) was inherited through `LD_PRELOAD`.
+- feat: Replaced UnityDoorstop with [BattleHinge](https://github.com/BATTLETECH-Unofficial-Community-Update/BattleHinge),
+  a new Unity hook that supports CoreCLR from Unity7.
+- fix: (Custom) soundbanks not unloading correctly.
+- fix: Logging deadlock under pressure.
+- fix: Linux `run.sh` hanging when Steam's overlay library (`gameoverlayrenderer.so`) was inherited through `LD_PRELOAD`.
+- fix: Linux `run.sh` doesn't work after Steam started passing different positions for parameters.
 
 For modders:
-- `NullableLogger` level logging is now a no-op outside Unity, allowing code that uses it to run in unit tests.
-- ModTek now ships and loads Newtonsoft.Json 13.0.4 and replaces the game-provided Newtonsoft.Json 10.0.3
-- Support for netstandard2 HarmonyX Emit.Label references.
-- Injector assemblies now must have file names ending with `Injector.dll`.
-- Removed support for `Mods/ModTek/AssembliesOverride/`.
+- feat: The ModTemplate example now supports multi-target builds for Unity 2018.4 / Mono (`net472`) and Unity 7 / CoreCLR (`net10.0`).
+  - Unity 7 support requires a working Unity 7 installation, e.g. BT-UCU.
+- fix: `NullableLogger` level logging is now a no-op outside Unity, allowing code that uses it to run in unit tests.
+- feat: Support for netstandard2 HarmonyX Emit.Label references. In theory allows mods to be based on netstandard2 HarmonyX.
+- feat!: Injector assemblies now must have file names ending with `Injector.dll`.
+- feat!: Removed support for `Mods/ModTek/AssembliesOverride/`.
+- chore!: ModTek now ships and loads Newtonsoft.Json 13.0.4 and replaces the game-provided Newtonsoft.Json 10.0.3
+- chore: Updated Major Dependencies
 
 ## 4.5 - CptMoore
 
@@ -121,7 +123,7 @@ For users:
 - `ModTekInjector.exe` was replaced by [UnityDoorstop](https://github.com/NeighTools/UnityDoorstop), removes the need to run any injector by the user.
 
 For modders:
-- ModTek now has a preloader that runs injectors to modify assemblies on-the-fly with Mono Cecil. See [Preloader](doc/PRELOADER.md).
+- ModTek now has a preloader that runs injectors to modify assemblies on-the-fly with Mono Cecil. See [Injectors](doc/INJECTORS.md).
 - UnityDoorstop also makes it easy to override or add assemblies by putting them into `Mods/ModTek/AssembliesOverride/`.
 - ModTek has support for HarmonyX with shims for Harmony 1.2 and 2. Disabled by default. See [Harmony12X](doc/HARMONY12X.md).
 - The experimental profiler was removed, it wasn't very good and its heavy use of Harmony made it incompatible with the HarmonyX support.
