@@ -26,6 +26,7 @@ For users:
 - fix: Logging deadlock under pressure.
 - fix: Linux `run.sh` hanging when Steam's overlay library (`gameoverlayrenderer.so`) was inherited through `LD_PRELOAD`.
 - fix: Linux `run.sh` doesn't work after Steam started passing different positions for parameters.
+- perf: Faster startup with large mod packs: files are read and merged in parallel, and an unchanged mod setup no longer rewrites the database.
 
 For modders:
 - feat: The ModTemplate example now supports multi-target builds for Unity 2018.4 / Mono (`net472`) and Unity 7 / CoreCLR (`net10.0`).
