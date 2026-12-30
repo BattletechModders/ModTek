@@ -15,18 +15,6 @@ internal static class BetterReflectionCache_Patches
 
     private record struct Key(Type Type, string MemberName);
 
-    /*
-    [HarmonyPatch(nameof(ReflectionCache.Instance))]
-    [HarmonyPrepare]
-    internal static void Migrate()
-    {
-        foreach (var helper in ReflectionCache.instance.members.Values)
-        {
-            s_members[key] = helper;
-        }
-    }
-    */
-
     [HarmonyPatch(nameof(ReflectionCache.Get))]
     [HarmonyPrefix]
     internal static void Get(
@@ -87,15 +75,15 @@ internal static class BetterReflectionCache_Patches
         var key = new Key(t, memberName);
         if (s_members.TryGetValue(key, out helper))
         {
-            return true;
+            return helper != null;
         }
-        helper = MemberInfoHelper.GetHelper(t, memberName);
-        if (helper == null || !helper.Initalized)
-        {
-            return false;
-        }
+
+        // Cache negative lookups (null) too: C# types never gain fields/properties at runtime, and mod JSONs carry
+        // custom keys ("Custom", "Info", "Auras", etc.) on thousands of defs that otherwise walk the full base-type hierarchy each time.
+        var created = MemberInfoHelper.GetHelper(t, memberName);
+        helper = created != null && created.Initalized ? created : null;
         s_members[key] = helper;
-        return true;
+        return helper != null;
     }
 
     [HarmonyPatch(nameof(ReflectionCache.Invoke))]
