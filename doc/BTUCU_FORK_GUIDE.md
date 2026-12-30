@@ -31,6 +31,9 @@ Keep merge conflicts on shared code and configuration to a minimum, examples:
   because CI cannot test Unity 7. Untestable Unity 7 code is best kept in the
   BTUCU ModTek fork unless allowing it in BT ModTek reduces merge
   conflicts or enables manual testing.
+- Mod-specific fixes are not implemented in ModTek itself. The BTUCU fork or the mod packs own them as
+  `ModTekNoInliningInjector.*.xml` and `ModTekSimpleInjector.*.xml` files or as external `*Shimmer.dll` plugins;
+  BT ModTek only ships the `*.Example.xml` templates.
 
 Collaboration rules can change, e.g. BT ModTek can change to support BTUCU ModTek
 build workflows in the future.
@@ -49,40 +52,9 @@ Do not upstream and avoid merge conflicts:
 ## Fork-impacting changes (not in CHANGES.md)
 
 Feature-based list, newest first; no commit/PR references.
+Remove an item once the fork has adopted it.
 
-- Mod compatibility injector configs:
-  - What: BT ModTek provides the `ModTekNoInliningInjector` and `ModTekSimpleInjector` `ModifyField` support
-    but no longer ships mod-specific injector XML. Ship these files under `Mods/ModTek/Injectors/` in the fork
-    (or equivalent per-mod/pack files; entries are cumulative and may overlap):
-    - `ModTekSimpleInjector.Compatibility.xml`: `<ModifyField>` entries making
-      `BattleTech.Rendering.FootstepManager.maxDecals` and `WwiseDefinitions.PERSISTENT_BANK_IDS` writable
-      for mods that set those readonly fields.
-    - `ModTekNoInliningInjector.CustomUnits.xml`: `HBS.Data.DictionaryStore`1` (CustomUnits vehicle salvage).
-    - `ModTekNoInliningInjector.JwTweaks.xml`: `BattleTech.Save.Core.SaveBlock`1` and
-      `BattleTech.Save.Core.MultiReadSaveBlock`1` (JwTweaks save format).
-    - `ModTekNoInliningInjector.CustomAmmoCategories.xml` and
-      `ModTekNoInliningInjector.CustomLocalization.xml`: the same
-      `BattleTech.Data.DataManager/StringDataLoadRequest`1` entry in each file, differing only by mod name/comment;
-      overlapping files are cumulative.
-    - `ModTekNoInliningInjector.MissionControl.xml`: `BattleTech.Assetbundles.AssetBundleManager.GetAssetFromBundle`
-      (MissionControl, ARM64 / without shared-generic dispatcher).
-  - Action: keep these compatibility configs fork/pack-owned; upstream retains only the `*.Example.xml` templates.
-- Shimmer plugins:
-  - What: Assembly shimming is now a plugin pipeline with core shimmers in separate
-    projects deployed to `Mods/ModTek/Shimmers/` and external flat `*Shimmer.dll` plugins.
-  - Action: ship the Shimmers deployment and provide mod-specific fixes such as the
-    AttackImprovementMod parameter rename as external shimmer mods; remove hardcoded
-    ModBugFixes from the fork.
-- CI ownership split:
-  - What: fork-only managed-reference NuGet plumbing and `tools/` were removed
-    from BT ModTek workflows/paths.
-  - Action: fix - keep Unity 7 NuGet tooling and Unity 7 CI in fork-only files;
-    leave BT ModTek workflows unmodified.
-- Build/target reorg:
-  - What: old `ModTekTarget`/per-target build layout was replaced by shared
-    multi-target solution/props and flat `lib/` layout.
-  - Action: fix - build `ModTek.slnx` with the shared game-dir/deploy props and
-    adapt fork packaging/tests.
+None open.
 
 ## Not backported from BTUCU
 
@@ -92,15 +64,6 @@ Feature-based list, newest first; no commit/PR references.
     It needs to be argued why existing mechanisms are not good enough:
     - custom resources act as shared configuration between mods
     - mods can call mods directly, that does require some coordination first
-- YAML def/merge support
-  - not supported because yaml is more complex
-    and therefore more restrictive when trying to improve performance.
-    There is no simdjson alternative.
-- ModBugFixes:
-  - can be implementing using new shimming framework
-  - mod specific fixes are not supposed to be implemented in ModTek
-- `NoInlining` fixes:
-  - Mod specific fixes should all be done outside ModTek via ModTekNoInliningInjector
 - MonoMod.Core fixes:
   - What: Local MonoMod.Core 1.3.6 workarounds for the CoreCLR allocator spin and SELinux writable-copy issue.
   - Action: help HarmonyX upgrade to a MonoMod version that includes these fixes.
