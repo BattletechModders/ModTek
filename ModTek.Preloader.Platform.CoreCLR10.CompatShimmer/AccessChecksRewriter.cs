@@ -70,7 +70,7 @@ internal static class AccessChecksRewriter
     // define an internal one deriving from the mod's own core library's System.Attribute. CoreCLR reads only the
     // constructor argument, so the type carries no AttributeUsage (reflection does not enforce AllowMultiple on
     // assembly attributes read without inheritance).
-    private static MethodReference GetOrDefineAttributeConstructor(ModuleDefinition module)
+    internal static MethodReference GetOrDefineAttributeConstructor(ModuleDefinition module)
     {
         var existing = module.GetType(AttributeNamespace, AttributeName);
         if (existing != null)
