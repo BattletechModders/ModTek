@@ -42,7 +42,7 @@ internal class ShimService
     }
 
     // The shim step for one assembly: relinks old Harmony references and, where the runtime enforces access checks,
-    // adds IgnoresAccessChecksTo and rewrites CoreCLR-incompatible metadata (32BITREQUIRED, <Module>-nested types).
+    // adds IgnoresAccessChecksTo and rewrites CoreCLR-incompatible metadata (AnyCPU retargeting, <Module>-nested types).
     // True when the definition changed.
     internal bool TryShimAssembly(AssemblyDefinition assemblyDefinition, bool isModAssembly)
     {
