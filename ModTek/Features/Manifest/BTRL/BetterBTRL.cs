@@ -115,13 +115,21 @@ internal class BetterBTRL
 
     public void ApplyAddendum(VersionManifestAddendum addendum)
     {
+        ApplyAddendum(addendum, refresh: true);
+    }
+
+    internal void ApplyAddendum(VersionManifestAddendum addendum, bool refresh)
+    {
         if (ContainsAddendum(addendum.Name))
         {
             return;
         }
         addendums.Add(addendum);
         HasChanges = true;
-        RefreshTypedEntries();
+        if (refresh)
+        {
+            RefreshTypedEntries();
+        }
     }
 
     private bool ContainsAddendum(string name)
@@ -142,12 +150,15 @@ internal class BetterBTRL
         RemoveAddendum(addendum.Name);
     }
 
-    internal void RemoveAddendum(string addendumName)
+    internal void RemoveAddendum(string addendumName, bool refresh = true)
     {
         if (addendums.RemoveAll(a => a.Name == addendumName) > 0)
         {
             HasChanges = true;
-            RefreshTypedEntries();
+            if (refresh)
+            {
+                RefreshTypedEntries();
+            }
         }
     }
 
@@ -193,6 +204,7 @@ internal class BetterBTRL
 
     private void IndexMemoryStore(VersionManifestMemoryStore memoryStore)
     {
+        HasChanges = true;
         UnIndexMemoryStore(memoryStore);
         foreach (VersionManifestEntry versionManifestEntry in memoryStore)
         {
@@ -273,7 +285,7 @@ internal class BetterBTRL
         // move auto-detected addendums from inside the default manifest to BetterBTRL
         foreach (var addendum in defaultManifest.ActiveAddendums)
         {
-            ApplyAddendum(addendum);
+            ApplyAddendum(addendum, refresh: false);
         }
         defaultManifest.ClearAddendums();
 
@@ -286,8 +298,11 @@ internal class BetterBTRL
             }
 
             var addendum = VersionManifestUtilities.AddendumFromCSV(entry.FilePath);
-            ApplyAddendum(addendum);
+            ApplyAddendum(addendum, refresh: false);
         }
+
+        HasChanges = true; // also without any addendum
+        RefreshTypedEntries();
     }
 
     private readonly Stopwatch sw = new();
@@ -323,8 +338,7 @@ internal class BetterBTRL
         sw.Stop();
         Log.Main.Info?.LogIfSlow(sw);
 
-        // not resetting HasChanges since not all use-cases are known and LogIfSlow never complains
-        // HasChanges = false;
+        HasChanges = false;
     }
 
     public VersionManifestEntry[] AllEntries()
