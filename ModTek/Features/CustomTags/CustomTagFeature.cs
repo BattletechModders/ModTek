@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using BattleTech;
 using BattleTech.Data;
 using HBS.Collections;
 using ModTek.Features.CustomResources;
@@ -18,17 +20,17 @@ internal static class CustomTagFeature
         );
     }
 
-    internal static void ProcessTags()
+    internal static void ProcessTags(IReadOnlyList<VersionManifestEntry> customTags = null, IReadOnlyList<VersionManifestEntry> customTagSets = null)
     {
-        var customTags = BetterBTRL.Instance.AllEntriesOfType(InternalCustomResourceType.CustomTag.ToString());
-        Log.Main.Info?.LogIf(customTags.Length > 0, "Processing CustomTags:");
+        customTags ??= BetterBTRL.Instance.AllEntriesOfType(InternalCustomResourceType.CustomTag.ToString());
+        Log.Main.Info?.LogIf(customTags.Count > 0, "Processing CustomTags:");
         foreach (var entry in customTags)
         {
             AddOrUpdateTag(entry.FilePath);
         }
 
-        var customTagSets = BetterBTRL.Instance.AllEntriesOfType(InternalCustomResourceType.CustomTagSet.ToString());
-        Log.Main.Info?.LogIf(customTagSets.Length > 0, "Processing CustomTagSets:");
+        customTagSets ??= BetterBTRL.Instance.AllEntriesOfType(InternalCustomResourceType.CustomTagSet.ToString());
+        Log.Main.Info?.LogIf(customTagSets.Count > 0, "Processing CustomTagSets:");
         foreach (var entry in customTagSets)
         {
             AddOrUpdateTagSet(entry.FilePath);

@@ -1,13 +1,17 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using BattleTech;
 using BattleTech.Data;
 using ModTek.Common.Utils;
+using ModTek.Features.CustomResources;
 using ModTek.Features.CustomTags;
 using ModTek.Features.Manifest.BTRL;
+using ModTek.Features.Manifest.Mods;
 using ModTek.Misc;
 using ModTek.UI;
 using CacheDB = System.Collections.Generic.Dictionary<ModTek.Features.Manifest.CacheKey, ModTek.Features.Manifest.FileVersionTuple>;
@@ -17,6 +21,8 @@ namespace ModTek.Features.Manifest.MDD;
 
 internal class MDDBCache
 {
+    private const string DataAddendumCacheType = "ModTek:DataAddendum";
+    private static readonly DateTime FailedAddendumTime = DateTime.MinValue;
     private static string PersistentDirPath => FilePaths.MDDBCacheDirectory;
     private readonly string PersistentFilePath;
 
@@ -74,6 +80,7 @@ internal class MDDBCache
         CachedItems.Clear();
         MetadataDatabase.ReloadFromDisk();
         CustomTagFeature.ApplyMissingIndexes();
+        SaveMDDB = true;
     }
 
     private readonly Stopwatch saveSW = new();
@@ -89,6 +96,7 @@ internal class MDDBCache
             }
 
             MetadataDatabase.SaveMDDToPath();
+            SaveMDDB = false;
             Log.Main.Info?.Log("MDDBCache: Saved MDD.");
 
             if (hasChanges)
@@ -112,19 +120,23 @@ internal class MDDBCache
     private readonly Stopwatch sw = new();
     internal void CacheUpdate(VersionManifestEntry entry)
     {
+        CacheUpdateCore(entry, prefetchedJson: null, hasPrefetchedJson: false);
+    }
+
+    private void CacheUpdateCore(VersionManifestEntry entry, string prefetchedJson, bool hasPrefetchedJson)
+    {
         if (IsIgnored(entry, out var key))
         {
             return;
         }
 
-        var json = ModsManifest.GetText(entry);
+        var json = hasPrefetchedJson ? prefetchedJson : ModsManifest.GetText(entry);
         if (json == null)
         {
             Log.Main.Info?.Log($"MDDBCache: Error trying to get json for {entry.ToShortString()}");
             return;
         }
 
-        SetHasChangedAndRemoveIndex();
         sw.Start();
         try
         {
@@ -132,6 +144,7 @@ internal class MDDBCache
             MDDBIndexer.InstantiateResourceAndUpdateMDDB(entry, json);
             if (!entry.IsVanillaOrDlc())
             {
+                SetHasChangedAndRemoveIndex();
                 CachedItems[key] = FileVersionTuple.From(entry);
             }
         }
@@ -139,7 +152,10 @@ internal class MDDBCache
         {
             // keep it out of the cache, so indexing is tried again on the next start,
             // e.g. a contract fails as long as the mod adding its contract type doesn't load
-            CachedItems.Remove(key);
+            if (CachedItems.Remove(key))
+            {
+                SetHasChangedAndRemoveIndex();
+            }
             Log.Main.Info?.Log($"MDDBCache: Exception when indexing {entry.ToShortString()}", e);
         }
         sw.Stop();
@@ -165,13 +181,114 @@ internal class MDDBCache
         return IgnoredItems.Contains(key);
     }
 
+    private static List<(CacheKey Key, FileVersionTuple Tuple, DataAddendumEntry Entry)> GatherCurrentDataAddendums()
+    {
+        var list = new List<(CacheKey, FileVersionTuple, DataAddendumEntry)>();
+        var index = 0;
+        foreach (var modDef in ModDefsDatabase.ModsInLoadOrder())
+        {
+            foreach (var addendum in modDef.DataAddendumEntries)
+            {
+                var fullPath = Path.GetFullPath(Path.Combine(modDef.Directory, addendum.Path));
+                var relPath = FileUtils.GetRealRelativePath(fullPath, FilePaths.ModsDirectory);
+                var updatedOn = File.Exists(fullPath) ? File.GetLastWriteTimeUtc(fullPath) : DateTime.MinValue;
+                var key = new CacheKey(DataAddendumCacheType, $"{index++}:{modDef.Name}:{addendum.Name}");
+                list.Add((key, FileVersionTuple.FromFile(relPath, updatedOn), addendum));
+            }
+        }
+        return list;
+    }
+
     internal IEnumerable<ProgressReport> BuildCache()
     {
         var sliderText = "Building MDDB Cache";
         yield return new ProgressReport(0, sliderText, "", true);
 
         var rebuildIndex = false;
-        var reindexResources = new HashSet<CacheKey>();
+        var reindexResources = new List<CacheKey>();
+        var reindexSet = new HashSet<CacheKey>();
+
+        void EnqueueReindex(CacheKey key)
+        {
+            if (reindexSet.Add(key))
+            {
+                reindexResources.Add(key);
+            }
+        }
+
+        // Check CustomTag and CustomTagSet entries against CachedItems
+        var customTagType = InternalCustomResourceType.CustomTag.ToString();
+        var customTagSetType = InternalCustomResourceType.CustomTagSet.ToString();
+        var allCustomTags = BetterBTRL.Instance.AllEntriesOfType(customTagType).OrderBy(x => x.Id).ToArray();
+        var allCustomTagSets = BetterBTRL.Instance.AllEntriesOfType(customTagSetType).OrderBy(x => x.Id).ToArray();
+        var dirtyCustomTags = new List<VersionManifestEntry>();
+        var dirtyCustomTagSets = new List<VersionManifestEntry>();
+
+        foreach (var tagEntry in allCustomTags)
+        {
+            var key = new CacheKey(tagEntry);
+            if (CachedItems.TryGetValue(key, out var cached))
+            {
+                cached.CacheHit = true;
+                if (!cached.Contains(tagEntry))
+                {
+                    CachedItems.Remove(key);
+                    dirtyCustomTags.Add(tagEntry);
+                }
+            }
+            else if (!tagEntry.IsVanillaOrDlc())
+            {
+                dirtyCustomTags.Add(tagEntry);
+            }
+        }
+
+        foreach (var tagSetEntry in allCustomTagSets)
+        {
+            var key = new CacheKey(tagSetEntry);
+            if (CachedItems.TryGetValue(key, out var cached))
+            {
+                cached.CacheHit = true;
+                if (!cached.Contains(tagSetEntry))
+                {
+                    CachedItems.Remove(key);
+                    dirtyCustomTagSets.Add(tagSetEntry);
+                }
+            }
+            else if (!tagSetEntry.IsVanillaOrDlc())
+            {
+                dirtyCustomTagSets.Add(tagSetEntry);
+            }
+        }
+
+        // Check DataAddendum entries against CachedItems: an addendum edit/addition/reorder on a warm cache requires a full rebuild
+        var currentAddendums = GatherCurrentDataAddendums();
+        var addendumsDirty = false;
+        var hadPriorCache = CachedItems.Count > 0;
+        foreach (var (key, tuple, _) in currentAddendums)
+        {
+            if (CachedItems.TryGetValue(key, out var cached))
+            {
+                cached.CacheHit = true;
+                if (cached.UpdatedOn == FailedAddendumTime)
+                {
+                    // retry without a rebuild, which would otherwise happen on every start
+                    addendumsDirty = true;
+                }
+                else if (!cached.Equals(tuple))
+                {
+                    addendumsDirty = true;
+                    rebuildIndex = true;
+                }
+            }
+            else
+            {
+                addendumsDirty = true;
+                if (hadPriorCache)
+                {
+                    rebuildIndex = true;
+                }
+            }
+        }
 
         // find entries missing in cache
         foreach (var type in BTConstants.MDDBTypes.OrderBy(x => x))
@@ -192,13 +309,13 @@ internal class MDDBCache
                     {
                         Log.Main.Info?.Log($"MDDBCache: {key} outdated in cache.");
                         CachedItems.Remove(key);
-                        reindexResources.Add(key);
+                        EnqueueReindex(key);
                     }
                 }
                 else if (!manifestEntry.IsVanillaOrDlc())
                 {
                     Log.Main.Info?.Log($"MDDBCache: {key} missing in cache.");
-                    reindexResources.Add(key);
+                    EnqueueReindex(key);
                 }
             }
         }
@@ -217,29 +334,133 @@ internal class MDDBCache
         {
             Log.Main.Info?.Log("MDDBCache: Rebuilding.");
             Reset();
+            SetHasChangedAndRemoveIndex();
             reindexResources.Clear();
-            foreach (var type in BTConstants.MDDBTypes)
+            reindexSet.Clear();
+            dirtyCustomTags.Clear();
+            dirtyCustomTags.AddRange(allCustomTags.Where(e => !e.IsVanillaOrDlc()));
+            dirtyCustomTagSets.Clear();
+            dirtyCustomTagSets.AddRange(allCustomTagSets.Where(e => !e.IsVanillaOrDlc()));
+            addendumsDirty = currentAddendums.Count > 0;
+
+            foreach (var type in BTConstants.MDDBTypes.OrderBy(x => x))
             {
-                foreach (var entry in BetterBTRL.Instance.AllEntriesOfType(type))
+                foreach (var entry in BetterBTRL.Instance.AllEntriesOfType(type).OrderBy(x => x.Id))
                 {
-                    if (!entry.IsVanillaOrDlc())
+                    if (!IsIgnored(entry, out var key) && !entry.IsVanillaOrDlc())
                     {
-                        reindexResources.Add(new CacheKey(entry));
+                        EnqueueReindex(key);
                     }
                 }
             }
         }
 
-        CustomTagFeature.ProcessTags(); // TODO add change detection
-        AddendumUtils.ProcessDataAddendums(); // TODO add change detection
-
-        var countCurrent = 0;
-        var countMax = (float)reindexResources.Count;
+        // Prefetch JSON files in parallel across worker threads when many resources need indexing (cold warmup).
+        var entriesToIndex = new List<(CacheKey Key, VersionManifestEntry Entry)>(reindexResources.Count);
         foreach (var key in reindexResources)
         {
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{key.Type}\n{key.Id}");
-            var entry = BetterBTRL.Instance.EntryByIDAndType(key.Id, key.Type);
-            CacheUpdate(entry);
+            entriesToIndex.Add((key, BetterBTRL.Instance.EntryByIDAndType(key.Id, key.Type)));
+        }
+
+        var prefetchedTexts = new ConcurrentDictionary<CacheKey, string>();
+        if (entriesToIndex.Count > 0)
+        {
+            yield return new ProgressReport(0, sliderText, $"Reading {entriesToIndex.Count} definition(s)", true);
+            Parallel.ForEach(
+                entriesToIndex,
+                item =>
+                {
+                    if (!string.IsNullOrEmpty(item.Entry.AssetBundleName))
+                    {
+                        return;
+                    }
+                    try
+                    {
+                        _ = item.Entry.GetUpdatedOnForTracking();
+                        prefetchedTexts[item.Key] = File.ReadAllText(item.Entry.FilePath);
+                    }
+                    catch (Exception)
+                    {
+                        // ModsManifest.GetText tries again below and logs the error
+                    }
+                }
+            );
+        }
+
+        var hasDbWork = dirtyCustomTags.Count > 0 || dirtyCustomTagSets.Count > 0 || addendumsDirty || entriesToIndex.Count > 0;
+        var inBatchTransaction = false;
+        var commitFailed = false;
+        if (hasDbWork)
+        {
+            try
+            {
+                MetadataDatabase.Instance.Execute("BEGIN TRANSACTION");
+                inBatchTransaction = true;
+            }
+            catch (Exception e)
+            {
+                Log.Main.Warning?.Log("MDDBCache: Couldn't begin a batch transaction, indexing without one", e);
+            }
+        }
+
+        try
+        {
+            if (dirtyCustomTags.Count > 0 || dirtyCustomTagSets.Count > 0)
+            {
+                CustomTagFeature.ProcessTags(dirtyCustomTags, dirtyCustomTagSets);
+                SetHasChangedAndRemoveIndex();
+                foreach (var tagEntry in dirtyCustomTags)
+                {
+                    CachedItems[new CacheKey(tagEntry)] = FileVersionTuple.From(tagEntry);
+                }
+                foreach (var tagSetEntry in dirtyCustomTagSets)
+                {
+                    CachedItems[new CacheKey(tagSetEntry)] = FileVersionTuple.From(tagSetEntry);
+                }
+            }
+
+            if (addendumsDirty)
+            {
+                var failed = AddendumUtils.ProcessDataAddendums();
+                SetHasChangedAndRemoveIndex();
+                foreach (var (key, tuple, entry) in currentAddendums)
+                {
+                    CachedItems[key] = failed.Contains(entry) ? FileVersionTuple.FromFile(tuple.Path, FailedAddendumTime) : tuple;
+                }
+            }
+            else if (currentAddendums.Count > 0)
+            {
+                AddendumUtils.RefreshCachedEnumerations();
+            }
+
+            var countCurrent = 0;
+            var countMax = (float)entriesToIndex.Count;
+            foreach (var (key, entry) in entriesToIndex)
+            {
+                yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{key.Type}\n{key.Id}");
+                var hasPrefetched = prefetchedTexts.TryGetValue(key, out var prefetched);
+                CacheUpdateCore(entry, prefetched, hasPrefetched);
+            }
+        }
+        finally
+        {
+            if (inBatchTransaction)
+            {
+                try
+                {
+                    MetadataDatabase.Instance.Execute("COMMIT");
+                }
+                catch (Exception e)
+                {
+                    commitFailed = true;
+                    Log.Main.Error?.Log("MDDBCache: Failed committing batch transaction, not saving so that the next start tries again", e);
+                }
+            }
+        }
+
+        if (commitFailed)
+        {
+            yield break;
         }
 
         yield return new ProgressReport(1, sliderText, "Saving cache index", true);

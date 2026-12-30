@@ -10,8 +10,10 @@ namespace ModTek.Features.Manifest.MDD;
 
 internal static class AddendumUtils
 {
-    public static void ProcessDataAddendums()
+    // returns the entries that failed
+    internal static HashSet<DataAddendumEntry> ProcessDataAddendums()
     {
+        var failed = new HashSet<DataAddendumEntry>();
         foreach (var modDef in ModDefsDatabase.ModsInLoadOrder())
         {
             Log.Main.Info?.LogIf(modDef.DataAddendumEntries.Count > 0, $"{modDef.QuotedName} DataAddendum:");
@@ -26,7 +28,32 @@ internal static class AddendumUtils
                 }
                 catch (Exception ex)
                 {
+                    failed.Add(dataAddendumEntry);
                     Log.Main.Error?.Log($"\tException caught while processing DataAddendum: {dataAddendumEntry.Name}", ex);
+                }
+            }
+        }
+        return failed;
+    }
+
+    // Ensures C# static Enumeration<T> caches reflect the cached modded MDDB without re-reading JSON or re-saving MDDB.
+    internal static void RefreshCachedEnumerations()
+    {
+        var refreshed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var modDef in ModDefsDatabase.ModsInLoadOrder())
+        {
+            foreach (var dataAddendumEntry in modDef.DataAddendumEntries)
+            {
+                if (!string.IsNullOrEmpty(dataAddendumEntry.Name) && refreshed.Add(dataAddendumEntry.Name))
+                {
+                    try
+                    {
+                        new DataAddendumWrapper(dataAddendumEntry.Name).RefreshStaticData();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Main.Error?.Log($"\tException caught while refreshing cached DataAddendum enumeration: {dataAddendumEntry.Name}", ex);
+                    }
                 }
             }
         }

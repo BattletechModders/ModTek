@@ -35,6 +35,11 @@ internal class FileVersionTuple : IEquatable<FileVersionTuple>
         return new FileVersionTuple { AssetBundleName = entry.AssetBundleName, Path = entry.GetRawPath(), UpdatedOn = entry.GetUpdatedOnForTracking() };
     }
 
+    internal static FileVersionTuple FromFile(string path, DateTime updatedOn)
+    {
+        return new FileVersionTuple { AssetBundleName = null, Path = path, UpdatedOn = updatedOn };
+    }
+
     public override string ToString()
     {
         return Path;
