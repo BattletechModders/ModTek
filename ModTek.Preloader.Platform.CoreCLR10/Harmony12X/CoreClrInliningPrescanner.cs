@@ -342,7 +342,12 @@ internal static class CoreClrInliningPrescanner
                 return new TypeSpec
                 {
                     FullName = typeRef.FullName.Replace('/', '+'),
-                    AssemblyName = (typeRef.Scope as AssemblyNameReference)?.Name
+                    AssemblyName = typeRef.Scope switch
+                    {
+                        AssemblyNameReference assemblyReference => assemblyReference.Name,
+                        ModuleDefinition module => module.Assembly?.Name?.Name,
+                        _ => null
+                    }
                 };
         }
     }
