@@ -5,7 +5,6 @@ using System.Linq;
 using ModTek.Common.AssemblyResolution;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
-using ModTek.Preloader.Harmony12X;
 using ModTek.Preloader.Shimmers;
 
 namespace ModTek.Preloader.Loader;
@@ -30,6 +29,7 @@ internal static class Preloader
         platform.RunInjectors();
 
         Logger.Main.Log("Note that when preloading assemblies of the same name, the first one loaded wins.");
+        HarmonyXLogging.Setup();
         ShimmerService.Install(platform);
         platform.Resolver.EnableInjected();
         PreloadAssemblies(platform);

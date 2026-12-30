@@ -3,19 +3,27 @@ using System.Reflection;
 using HarmonyLib;
 using ModTek.Preloader.AssemblyResolution;
 
-namespace ModTek.Preloader.Harmony12X;
+namespace ModTek.Preloader.Shimmers;
 
 internal static class Mono472ShimPatches
 {
+    private static ShimInjector _injector;
+
     internal static void Register(AssemblyResolver resolver)
     {
-        ShimPatches.Register(
-            resolver,
-            typeof(Assembly).GetProperty(nameof(Assembly.Location), BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod(),
-            typeof(Assembly).GetProperty(nameof(Assembly.CodeBase), BindingFlags.Public | BindingFlags.Instance)?.GetGetMethod(),
-            typeof(AssemblyLoadFromPatch),
-            typeof(AssemblyLoadFilePatch),
-            typeof(AssemblyLoadPatches)
+        _injector = new ShimInjector(resolver);
+        var harmony = new HarmonyLib.Harmony("ModTek.Preloader.Shimmers");
+        harmony.PatchAll(typeof(AssemblyLoadFromPatch));
+        harmony.PatchAll(typeof(AssemblyLoadFilePatch));
+        harmony.PatchAll(typeof(AssemblyLoadPatches));
+
+        harmony.Patch(
+            typeof(Assembly).GetProperty(nameof(Assembly.Location), BindingFlags.Public | BindingFlags.Instance)!.GetGetMethod()!,
+            prefix: new HarmonyMethod(typeof(ShimmedAssemblyLocationPatches), nameof(ShimmedAssemblyLocationPatches.LocationPrefix))
+        );
+        harmony.Patch(
+            typeof(Assembly).GetProperty(nameof(Assembly.CodeBase), BindingFlags.Public | BindingFlags.Instance)!.GetGetMethod()!,
+            prefix: new HarmonyMethod(typeof(ShimmedAssemblyLocationPatches), nameof(ShimmedAssemblyLocationPatches.CodeBasePrefix))
         );
     }
 
@@ -37,7 +45,7 @@ internal static class Mono472ShimPatches
         [HarmonyPrefix]
         private static void LoadFrom_Prefix(ref string __0)
         {
-            ShimPatches.InjectPath(ref __0);
+            _injector.InjectPath(ref __0);
         }
     }
 
@@ -47,7 +55,7 @@ internal static class Mono472ShimPatches
         [HarmonyPrefix]
         private static void LoadFile_Prefix(ref string path)
         {
-            ShimPatches.InjectPath(ref path);
+            _injector.InjectPath(ref path);
         }
     }
 
@@ -66,7 +74,7 @@ internal static class Mono472ShimPatches
         [HarmonyPrefix]
         private static void LoadAssemblyRaw_Prefix(ref byte[] rawAssembly)
         {
-            ShimPatches.InjectBytes(ref rawAssembly);
+            _injector.InjectBytes(ref rawAssembly);
         }
     }
 }

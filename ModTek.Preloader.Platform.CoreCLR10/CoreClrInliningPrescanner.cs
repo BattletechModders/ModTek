@@ -11,7 +11,7 @@ using ModTek.Preloader.AssemblyResolution;
 using Mono.Cecil;
 using MonoMod.Core.Platforms;
 
-namespace ModTek.Preloader.Harmony12X;
+namespace ModTek.Preloader;
 
 // Scans ModTek.dll and mod DLLs under Mods/ metadata-only during CoreCLR preloading,
 // then calls MonoMod's PlatformTriple.TryDisableInlining on declarative [HarmonyPatch] targets
@@ -19,6 +19,8 @@ namespace ModTek.Preloader.Harmony12X;
 internal static class CoreClrInliningPrescanner
 {
     private const BindingFlags DeclaredAll = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+    // keep in sync with ModTek.Preloader.HarmonyShimmer/Shimmer.cs
+    private static readonly string[] HarmonyAssemblyNames = ["0Harmony109", "0Harmony12", "0Harmony"];
     private static readonly Dictionary<string, List<PatchTargetSpec>> SpecsByAssembly = new(StringComparer.OrdinalIgnoreCase);
     private static readonly List<PatchTargetSpec> UnscopedSpecs = new();
     private static readonly HashSet<string> AppliedAssemblies = new(StringComparer.OrdinalIgnoreCase);
@@ -102,7 +104,7 @@ internal static class CoreClrInliningPrescanner
             using var assembly = AssemblyDefinition.ReadAssembly(assemblyPath, readerParams);
             foreach (var module in assembly.Modules)
             {
-                if (!module.AssemblyReferences.Any(r => HarmonyVersion.SupportedVersions.Any(h => h.Name == r.Name)))
+                if (!module.AssemblyReferences.Any(r => HarmonyAssemblyNames.Contains(r.Name)))
                 {
                     continue;
                 }

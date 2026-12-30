@@ -6,7 +6,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using ModTek.Common.Utils;
 using ModTek.Preloader.AssemblyResolution;
-using ModTek.Preloader.Harmony12X;
+using ModTek.Preloader.Shimmers;
 
 namespace ModTek.Preloader;
 
