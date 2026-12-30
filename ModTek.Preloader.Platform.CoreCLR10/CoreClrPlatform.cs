@@ -55,8 +55,6 @@ internal class CoreClrPlatform : IPreloaderPlatform
         );
     }
 
-    public bool RequiresCoreClrModRewrites => true;
-
     public AssemblyResolver Resolver => _resolver;
 
     public void RunInjectors()
@@ -80,9 +78,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
         {
             file = Path.GetFullPath(file);
         }
-        var assembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(file);
-        _resolver.RegisterPreloaded(assembly);
-        return assembly;
+        return AssemblyLoadContext.Default.LoadFromAssemblyPath(file);
     }
 
     public bool ShouldTrackAssembly(Assembly assembly)

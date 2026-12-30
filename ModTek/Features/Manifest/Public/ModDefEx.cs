@@ -98,8 +98,6 @@ public class ModDefEx : IEquatable<ModDefEx>
     public string DLLEntryPoint { get; set; }
 
     public string DebugDumpMethod { get; set; }
-    [DefaultValue(false)]
-    public bool EnableAssemblyVersionCheck { get; set; } = false;
 
     // changing implicit loading behavior
     [DefaultValue(true)]

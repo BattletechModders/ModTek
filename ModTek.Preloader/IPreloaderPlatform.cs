@@ -8,10 +8,6 @@ namespace ModTek.Preloader;
 // implementation, so the shared code itself needs no conditional compilation.
 internal interface IPreloaderPlatform
 {
-    // True where the runtime enforces member access for code built against publicized references (CoreCLR), so the
-    // shim step must add IgnoresAccessChecksTo to mod assemblies; Mono skips the checks.
-    bool RequiresCoreClrModRewrites { get; }
-
     AssemblyResolver Resolver { get; }
 
     void RunInjectors();

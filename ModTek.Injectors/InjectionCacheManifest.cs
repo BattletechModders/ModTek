@@ -13,7 +13,7 @@ internal class InjectionCacheManifest
     internal InjectionCacheManifest()
     {
         var expected = GetExpectedManifestContent();
-        var actual = InjectionManifest.GetActualManifestContent();
+        var actual = GetActualManifestContent();
         // File.WriteAllText("Mods/.modtek/cache_a.csv", actual);
         // File.WriteAllText("Mods/.modtek/cache_e.csv", expected);
         IsUpToDate = string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase);
@@ -29,8 +29,13 @@ internal class InjectionCacheManifest
 
     internal void RefreshAndSave()
     {
-        var content = InjectionManifest.GetActualManifestContent();
+        var content = GetActualManifestContent();
         File.WriteAllText(Paths.InjectionCacheManifestFile, content);
+    }
+
+    private string GetActualManifestContent()
+    {
+        return CacheManifest.GetActualManifestContent(Paths.InjectorsDirectory, "Injector.dll");
     }
 
     private static string GetExpectedManifestContent()

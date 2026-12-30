@@ -28,6 +28,7 @@ internal class HarmonyVersion
     }
 
     // a list of supported version and the respective shim assembly names
+    // keep in sync with ModTek.Preloader.HarmonyShimmer/Shimmer.cs
     internal static readonly List<HarmonyVersion> SupportedVersions = new()
     {
         // older harmony, only used by few mods

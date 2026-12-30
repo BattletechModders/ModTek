@@ -46,8 +46,6 @@ internal class Mono472Platform : IPreloaderPlatform
         );
     }
 
-    public bool RequiresCoreClrModRewrites => false;
-
     public AssemblyResolver Resolver => _resolver;
 
     public void RunInjectors()
@@ -70,9 +68,7 @@ internal class Mono472Platform : IPreloaderPlatform
         {
             file = Path.GetFullPath(file);
         }
-        var assembly = Assembly.LoadFile(file);
-        _resolver.RegisterPreloaded(assembly);
-        return assembly;
+        return Assembly.LoadFile(file);
     }
 
     public bool ShouldTrackAssembly(Assembly assembly)

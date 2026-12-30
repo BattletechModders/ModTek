@@ -50,6 +50,12 @@ Do not upstream and avoid merge conflicts:
 
 Feature-based list, newest first; no commit/PR references.
 
+- Shimmer plugins:
+  - What: Assembly shimming is now a plugin pipeline with core shimmers in separate
+    projects deployed to `Mods/ModTek/Shimmers/` and external flat `*Shimmer.dll` plugins.
+  - Action: ship the Shimmers deployment and provide mod-specific fixes such as the
+    AttackImprovementMod parameter rename as external shimmer mods; remove hardcoded
+    ModBugFixes from the fork.
 - CI ownership split:
   - What: fork-only managed-reference NuGet plumbing and `tools/` were removed
     from BT ModTek workflows/paths.

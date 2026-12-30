@@ -41,6 +41,7 @@ internal static class Paths
     // Preloader & InjectorRunner paths
     internal static readonly string GameMainAssemblyFile = Path.Combine(ManagedDirectory, "Assembly-CSharp.dll");
     internal static readonly string InjectorsDirectory = Path.Combine(ModTekDirectory, "Injectors");
+    internal static readonly string ShimmersDirectory = Path.Combine(ModTekDirectory, "Shimmers");
     internal static readonly string PreloaderConfigFile = Path.Combine(ModTekDirectory, "ModTekPreloader.config.json");
     internal static readonly string PreloaderConfigDefaultsFile = Path.Combine(ModTekDirectory, "ModTekPreloader.config.help.json");
     internal static readonly string ModTekLibDirectory = Path.Combine(ModTekDirectory, "lib");

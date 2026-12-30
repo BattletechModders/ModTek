@@ -4,60 +4,46 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using ModTek.Common;
-using ModTek.Common.AssemblyResolution;
 using ModTek.Common.Globals;
 using ModTek.Common.Utils;
 using ModTek.Preloader.AssemblyResolution;
 using Mono.Cecil;
 
-namespace ModTek.Preloader.Harmony12X;
+namespace ModTek.Preloader.Shimmers;
 
 // Caches original-to-loadable assembly path decisions and writes Cecil-shimmed copies to AssembliesShimmed.
 internal class ShimmedAssemblyCache
 {
-    internal static DefaultAssemblyResolver CreateReadOnlyResolver()
-    {
-        var resolver = new DefaultAssemblyResolver();
-        foreach (var existing in resolver.GetSearchDirectories())
-        {
-            resolver.RemoveSearchDirectory(existing);
-        }
-        foreach (var directory in AssemblyFileSets.CecilSearchOrder)
-        {
-            resolver.AddSearchDirectory(directory);
-        }
-        return resolver;
-    }
-
     private DefaultAssemblyResolver CreateResolver()
     {
-        var resolver = CreateReadOnlyResolver();
+        var resolver = AssemblyResolver.CreateReadOnlyMonoCecilResolver();
         // writing can resolve a referenced type (an enum-typed parameter default, for one), and a mod may reference
         // another mod: fall back to the DLLs in the folders of the assemblies loaded so far (dependencies load first)
         resolver.ResolveFailure += (_, reference) =>
             _resolver.BasedirLookup.TryGetPath(reference.Name, out var location)
-                ? AssemblyDefinition.ReadAssembly(location, new ReaderParameters { AssemblyResolver = resolver })
+                ? AssemblyDefinition.ReadAssembly(location, new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred })
                 : null;
         return resolver;
     }
 
     private readonly SortedDictionary<string, CacheEntry> data = new();
-    private readonly ShimService _shimService;
+    private readonly ShimmerService _shimmerService;
     private readonly AssemblyResolver _resolver;
     private readonly string manifestHeader;
 
-    internal ShimmedAssemblyCache(ShimService shimService, AssemblyResolver resolver)
+    internal ShimmedAssemblyCache(ShimmerService shimmerService, AssemblyResolver resolver)
     {
-        _shimService = shimService;
+        _shimmerService = shimmerService;
         _resolver = resolver;
-        // the version token invalidates caches written before the shim step added IgnoresAccessChecksTo, CoreCLR
-        // metadata rewrites (AnyCPU retargeting / <Module>-nested types), and embedded shimmed-location attribute
-        manifestHeader = "shim-v10 " + InjectionManifest.GetActualManifestContent();
+        // the version token invalidates caches written by the old hardcoded shim pipeline or with
+        // different embedded shimmed-location metadata
+        manifestHeader = "shimmer-v1 " + CacheManifest.GetActualManifestContent(Paths.ShimmersDirectory, "Shimmer.dll");
         Load();
     }
 
     private void Load()
     {
+        var removedEntries = false;
         try
         {
             if (File.Exists(Paths.ShimmedCacheManifestFile))
@@ -77,9 +63,24 @@ internal class ShimmedAssemblyCache
                     }
 
                     var entry = new CacheEntry(line);
+                    if (!IsEntryCurrent(entry))
+                    {
+                        removedEntries = true;
+                        continue;
+                    }
                     data[entry.OriginalPath] = entry;
                 }
 
+                if (!headerProcessed)
+                {
+                    throw new CacheInvalidatedException();
+                }
+
+                var cleanedOutputs = CleanupStaleOutputs();
+                if (removedEntries || cleanedOutputs)
+                {
+                    Save();
+                }
                 Logger.Main.Log("Shimmed cache manifest is up to date.");
                 return;
             }
@@ -93,11 +94,46 @@ internal class ShimmedAssemblyCache
             Logger.Main.Log($"Shimmed cache manifest could not be loaded {Paths.ShimmedCacheManifestFile}: {e}");
             File.Delete(Paths.ShimmedCacheManifestFile);
         }
+        data.Clear();
         FileUtils.SetupCleanDirectory(Paths.AssembliesShimmedDirectory);
     }
 
     private class CacheInvalidatedException : Exception
     {
+    }
+
+    private static bool IsEntryCurrent(CacheEntry entry)
+    {
+        return File.Exists(ResolveOriginalPath(entry.OriginalPath)) && File.Exists(entry.AbsolutePath);
+    }
+
+    private static string ResolveOriginalPath(string originalPath)
+    {
+        if (Path.IsPathRooted(originalPath))
+        {
+            return Path.GetFullPath(originalPath);
+        }
+        return Path.GetFullPath(Path.Combine(Paths.BaseDirectory, originalPath));
+    }
+
+    private bool CleanupStaleOutputs()
+    {
+        var referenced = new HashSet<string>(
+            data.Values.Select(entry => Path.GetFullPath(entry.AbsolutePath)),
+            StringComparer.OrdinalIgnoreCase
+        );
+        var changed = false;
+        foreach (var file in Directory.GetFiles(Paths.AssembliesShimmedDirectory, "*.dll"))
+        {
+            if (referenced.Contains(Path.GetFullPath(file)))
+            {
+                continue;
+            }
+            Logger.Main.Log($"Removing stale shimmed assembly `{FileUtils.GetRelativePath(file)}`.");
+            File.Delete(file);
+            changed = true;
+        }
+        return changed;
     }
 
     private void Save()
@@ -111,7 +147,7 @@ internal class ShimmedAssemblyCache
         // probably a checksum -> (no shimming necessary || path to shimmed assembly)
         using var resolver = CreateResolver();
         using var stream = new MemoryStream(rawAssembly, false);
-        using var definition = AssemblyDefinition.ReadAssembly(stream, new ReaderParameters { AssemblyResolver = resolver });
+        using var definition = AssemblyDefinition.ReadAssembly(stream, new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred });
         var name = definition.Name.Name;
         if (name.StartsWith("DMDASM.") || name == "MonoMod.Utils.GetManagedSizeHelper")
         {
@@ -119,7 +155,7 @@ internal class ShimmedAssemblyCache
         }
 
         var begin = DateTime.Now;
-        if (!_shimService.TryShimAssembly(definition, isModAssembly: true))
+        if (!_shimmerService.TryShimAssembly(definition))
         {
             return;
         }
@@ -139,7 +175,7 @@ internal class ShimmedAssemblyCache
     internal string InjectShimIfNecessary(string originalAbsolutePath)
     {
         var time = CacheEntry.GetTimeFromFile(originalAbsolutePath);
-        var originalPath = FileUtils.GetRelativePath(originalAbsolutePath);
+        var originalPath = FileUtils.GetRealRelativePath(originalAbsolutePath, Paths.BaseDirectory);
 
         if (data.TryGetValue(originalPath, out var entry))
         {
@@ -179,10 +215,8 @@ internal class ShimmedAssemblyCache
     {
         // Cecil needs the game references when it rewrites an assembly (for example an injected Assembly-CSharp)
         using var resolver = CreateResolver();
-        using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver });
-        // access grants go to mod assemblies only: never the game's own (Managed, AssembliesInjected) nor ModTek's,
-        // which is built with IgnoresAccessChecksTo
-        var patched = _shimService.TryShimAssembly(assemblyDefinition, IsModAssembly(originalPath));
+        using var assemblyDefinition = AssemblyDefinition.ReadAssembly(originalPath, new ReaderParameters { AssemblyResolver = resolver, ReadingMode = ReadingMode.Deferred });
+        var patched = _shimmerService.TryShimAssembly(assemblyDefinition);
         if (!patched)
         {
             return null;
@@ -217,18 +251,6 @@ internal class ShimmedAssemblyCache
         attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, originalRelative));
         attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, shimmedRelative));
         assemblyDefinition.CustomAttributes.Add(attribute);
-    }
-
-    private static bool IsModAssembly(string absolutePath)
-    {
-        return IsUnder(absolutePath, Paths.ModsDirectory)
-            && !IsUnder(absolutePath, Paths.ModTekDirectory)
-            && !IsUnder(absolutePath, Paths.DotModTekDirectory);
-    }
-
-    private static bool IsUnder(string path, string directory)
-    {
-        return path.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
     }
 
     private class CacheEntry : IComparable<CacheEntry>, IEquatable<CacheEntry>

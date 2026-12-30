@@ -1,8 +1,8 @@
+using System;
 using System.Linq;
-using ModTek.Preloader.Loader;
 using Mono.Cecil;
 
-namespace ModTek.Preloader.Harmony12X;
+namespace ModTek.Preloader.Platform.CoreCLR10.CompatShimmer;
 
 // Mono ignores two IL metadata quirks that CoreCLR rejects on load:
 //  1. Pure-IL assemblies compiled for one CPU: PlatformTarget=x86 (CorFlags ILOnly | Required32Bit) fails on any 64-bit
@@ -30,7 +30,7 @@ internal static class CoreClrCompatRewriter
             return false;
         }
 
-        Logger.Main.Log($"Assembly {assembly.Name.Name} retargeted from {module.Architecture} ({module.Attributes}) to AnyCPU.");
+        Console.WriteLine($"Assembly {assembly.Name.Name} retargeted from {module.Architecture} ({module.Attributes}) to AnyCPU.");
         module.Architecture = TargetArchitecture.I386;
         module.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit);
         return true;
@@ -55,7 +55,7 @@ internal static class CoreClrCompatRewriter
             module.Types.Add(type);
         }
 
-        Logger.Main.Log($"Assembly {assembly.Name.Name} promoted {nested.Count} type(s) nested under <Module> to top-level.");
+        Console.WriteLine($"Assembly {assembly.Name.Name} promoted {nested.Count} type(s) nested under <Module> to top-level.");
         return true;
     }
 }

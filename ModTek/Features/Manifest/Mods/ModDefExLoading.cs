@@ -111,12 +111,6 @@ internal static class ModDefExLoading
         }
 
         modDef.Assembly = assembly;
-
-        if (!modDef.EnableAssemblyVersionCheck)
-        {
-            TryResolveAssemblies.Add(assembly.GetName().Name, assembly);
-        }
-
         return true;
     }
     internal static void DebugLogDump(ModDefEx modDef)
@@ -210,17 +204,5 @@ internal static class ModDefExLoading
         typeName = dotNotation.Substring(0, pos);
         methodName = dotNotation.Substring(pos + 1);
         return true;
-    }
-
-    private static readonly Dictionary<string, Assembly> TryResolveAssemblies = new();
-
-    internal static void Setup()
-    {
-        // setup assembly resolver
-        AppDomain.CurrentDomain.AssemblyResolve += (sender, args) =>
-        {
-            var resolvingName = new AssemblyName(args.Name);
-            return !TryResolveAssemblies.TryGetValue(resolvingName.Name, out var assembly) ? null : assembly;
-        };
     }
 }

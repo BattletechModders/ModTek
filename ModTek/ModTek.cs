@@ -124,8 +124,6 @@ public static partial class ModTek
             return;
         }
 
-        ModDefExLoading.Setup();
-
         {
             var version = MetadataDatabase.Instance.ExecuteScalar<string>("select sqlite_version();");
             Log.Main.Info?.Log("SQLite version " + version);

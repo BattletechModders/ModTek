@@ -182,7 +182,6 @@ Custom resource types were added in 0.7.0.
 |:---|:---:|---|
 |DLL|string|Path to .dll file that should be loaded relative to the mod's directory|
 |DLLEntryPoint|string|Optional, the method that you want ModTek to call when your DLL is loaded|
-|EnableAssemblyVersionCheck|bool|Optional, if this assembly should be resolved no matter what version that other .`dll`s were linked against *(default true)* *(added in 0.6.0)*|
 
 If `DLL` is provided and `DLLEntryPoint` is omitted, all public, static methods named `Init` will be called.
 

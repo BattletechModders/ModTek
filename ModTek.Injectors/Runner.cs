@@ -100,30 +100,7 @@ internal class Runner : IDisposable
 
     private void InvokeInjector(string name, MethodInfo injectMethod)
     {
-        using var errorLogger = new ConsoleLoggerAdapter(Logger.Main) { Prefix = $"{name} Error: " };
-        using var infoLogger = new ConsoleLoggerAdapter(Logger.Main) { Prefix = $"{name}: " };
-
-        var originalConsoleOut = Console.Out;
-        var originalConsoleError = Console.Error;
-        Console.SetOut(infoLogger);
-        Console.SetError(errorLogger);
-
-        var sw = Stopwatch.StartNew();
-        try
-        {
-            injectMethod.Invoke(null, [_assemblyCache]);
-        }
-        catch (Exception ex)
-        {
-            Logger.Main.Log($"Injector {name} threw an exception: " + ex);
-            throw;
-        }
-        finally
-        {
-            Logger.Main.Log($"Injector {name} ran for {sw.ElapsedMilliseconds}ms");
-            Console.SetOut(originalConsoleOut);
-            Console.SetError(originalConsoleError);
-        }
+        ConsoleInvocation.Run(Logger.Main, "Injector", name, () => injectMethod.Invoke(null, [_assemblyCache]));
     }
 
     public void Dispose()

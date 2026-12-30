@@ -4,7 +4,7 @@ using System.Linq;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
-namespace ModTek.Preloader.Harmony12X;
+namespace ModTek.Preloader.Platform.CoreCLR10.CompatShimmer;
 
 // Mimics Krafs.Publicizer's IgnoresAccessChecksTo at load time for CoreCLR, which enforces visibility
 // checks that Mono skips for mods compiled against publicized game/mod assemblies.
@@ -36,7 +36,7 @@ internal static class AccessChecksRewriter
         var ctor = GetOrDefineAttributeConstructor(module);
         if (ctor == null)
         {
-            Logger.Main.Log($"Assembly {assembly.Name.Name} defines {AttributeNamespace}.{AttributeName} without a (string) constructor; access checks left as they are.");
+            Console.WriteLine($"Assembly {assembly.Name.Name} defines {AttributeNamespace}.{AttributeName} without a (string) constructor; access checks left as they are.");
             return false;
         }
 
@@ -46,7 +46,7 @@ internal static class AccessChecksRewriter
             attribute.ConstructorArguments.Add(new CustomAttributeArgument(module.TypeSystem.String, target));
             assembly.CustomAttributes.Add(attribute);
         }
-        Logger.Main.Log($"Assembly {assembly.Name.Name} ignores access checks to {string.Join(", ", targets)}.");
+        Console.WriteLine($"Assembly {assembly.Name.Name} ignores access checks to {string.Join(", ", targets)}.");
         return true;
     }
 

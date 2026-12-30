@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\CommonNetStandard.props" />
+
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy Condition="'$(U2018DeployGameDir)' != ''" SourceFiles="$(TargetPath)" DestinationFolder="$(U2018DeployGameDir)\$(ModTekShimmersPath)" />
+    <Copy Condition="'$(U7DeployGameDir)' != ''" SourceFiles="$(TargetPath)" DestinationFolder="$(U7DeployGameDir)\$(ModTekShimmersPath)" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil">
+      <PrivateAssets>all</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

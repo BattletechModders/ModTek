@@ -73,7 +73,7 @@ internal static class ShimPatches
     {
         try
         {
-            _resolver?.ShimService?.InjectShimIfNecessary(ref rawAssembly);
+            _resolver?.ShimmerService?.InjectShimIfNecessary(ref rawAssembly);
         }
         catch (Exception e)
         {

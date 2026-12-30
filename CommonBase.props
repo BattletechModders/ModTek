@@ -31,6 +31,7 @@
     <ModTekDeployPath>Mods\ModTek\</ModTekDeployPath>
     <ModTekLibPath>$(ModTekDeployPath)lib\</ModTekLibPath>
     <ModTekInjectorsPath>$(ModTekDeployPath)Injectors\</ModTekInjectorsPath>
+    <ModTekShimmersPath>$(ModTekDeployPath)Shimmers\</ModTekShimmersPath>
   </PropertyGroup>
 
   <PropertyGroup>

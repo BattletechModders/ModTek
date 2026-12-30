@@ -33,7 +33,10 @@ For modders:
 - fix: `NullableLogger` level logging is now a no-op outside Unity, allowing code that uses it to run in unit tests.
 - feat: Support for netstandard2 HarmonyX Emit.Label references. In theory allows mods to be based on netstandard2 HarmonyX.
 - feat!: Injector assemblies now must have file names ending with `Injector.dll`.
-- feat!: Removed support for `Mods/ModTek/AssembliesOverride/`.
+- feat: Added a Shimmer plugin framework based on the existing Injector framework but for dynamically loaded dlls.
+  [Shimmers](doc/SHIMMERS.md) are useful to fix broken or outdated dlls, e.g. repacing Harmony1 with HarmonyX where necessary.
+- chore!: Removed `mod.json` `EnableAssemblyVersionCheck`; version mismatches now always resolve to loaded assemblies in the preloader.
+- chore!: Removed support for `Mods/ModTek/AssembliesOverride/`.
 - chore!: ModTek now ships and loads Newtonsoft.Json 13.0.4 and replaces the game-provided Newtonsoft.Json 10.0.3
 - chore: Updated Major Dependencies
 

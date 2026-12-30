@@ -54,7 +54,7 @@ Knowhow:
 - Modified assemblies are written to and loaded from
   `Mods/.modtek/AssembliesInjected/`.
 - Injections are cached until inputs change, including injector assemblies and files in
-  `Mods/ModTek/Injectors/`. Put injector configuration files in that folder so changing
-  them invalidates the cache.
+  `Mods/ModTek/Injectors/`. Put injector configuration files in that folder named
+  `{injector-dll-name}.*` so changing them invalidates the cache.
 - Injector input lookup is `Mods/ModTek/lib`, then `BattleTech_Data/Managed`, in that
   order.

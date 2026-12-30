@@ -1,32 +1,25 @@
 using System;
-using System.Collections.Concurrent;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using ModTek.Common.AssemblyResolution;
-using ModTek.Preloader.Harmony12X;
+using ModTek.Preloader.Shimmers;
+using Mono.Cecil;
 
 namespace ModTek.Preloader.AssemblyResolution;
 
-// Runtime resolution policy shared by the Mono and CoreCLR adapters. Lookup order is Injected,
-// Lib, Basedir, Managed. BasedirLookup only needs sibling directories of arbitrary
-// explicit-load paths; fixed search directories already have their own lookup step.
+// Runtime resolution policy, shim-path preparation, and read-only Cecil resolver factory shared by
+// the Mono and CoreCLR adapters. Resolution order is loaded assemblies, Injected, Lib, Basedir,
+// Managed. BasedirLookup only needs sibling directories of arbitrary explicit-load paths; fixed
+// search directories already have their own lookup step.
 internal sealed class AssemblyResolver
 {
-    private readonly ConcurrentDictionary<string, Assembly> _preloadedAssemblies = new(StringComparer.OrdinalIgnoreCase);
     private volatile bool _injectedAvailable;
 
     internal AssemblyBasedirLookup BasedirLookup { get; } = new();
 
     // The injected output is only an input after the injector phase has produced/validated it.
     internal void EnableInjected() => _injectedAvailable = true;
-
-    internal void RegisterPreloaded(Assembly assembly)
-    {
-        if (assembly?.GetName().Name is { Length: > 0 } name)
-        {
-            _preloadedAssemblies[name] = assembly;
-        }
-    }
 
     // Loads a resolved assembly path using the runtime-specific load context.
     // path: resolved DLL path. sourceDirectory: directory that supplied it, or null for Basedir.
@@ -38,10 +31,15 @@ internal sealed class AssemblyResolver
         {
             return null;
         }
-        if (_preloadedAssemblies.TryGetValue(name, out var preloaded))
+
+        var loaded = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(
+            assembly => !assembly.IsDynamic && string.Equals(assembly.GetName().Name, name, StringComparison.OrdinalIgnoreCase)
+        );
+        if (loaded != null)
         {
-            return preloaded;
+            return loaded;
         }
+
         var path = FindAssemblyPath(name, out var sourceDirectory);
         return path == null ? null : loadAssembly(path, sourceDirectory);
     }
@@ -84,7 +82,7 @@ internal sealed class AssemblyResolver
         return true;
     }
 
-    internal ShimService ShimService { get; set; }
+    internal ShimmerService ShimmerService { get; set; }
     internal void InjectShimIfNecessary(ref string assemblyFile)
     {
         if (string.IsNullOrEmpty(assemblyFile))
@@ -117,7 +115,7 @@ internal sealed class AssemblyResolver
                 BasedirLookup.AddSiblings(path);
             }
 
-            ShimService?.InjectShimIfNecessary(ref assemblyFile);
+            ShimmerService?.InjectShimIfNecessary(ref assemblyFile);
         }
         catch (Exception e)
         {
@@ -125,4 +123,17 @@ internal sealed class AssemblyResolver
         }
     }
 
+    internal static DefaultAssemblyResolver CreateReadOnlyMonoCecilResolver()
+    {
+        var resolver = new DefaultAssemblyResolver();
+        foreach (var existing in resolver.GetSearchDirectories())
+        {
+            resolver.RemoveSearchDirectory(existing);
+        }
+        foreach (var directory in AssemblyFileSets.CecilSearchOrder)
+        {
+            resolver.AddSearchDirectory(directory);
+        }
+        return resolver;
+    }
 }

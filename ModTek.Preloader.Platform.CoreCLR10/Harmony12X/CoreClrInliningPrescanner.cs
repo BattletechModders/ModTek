@@ -7,6 +7,7 @@ using System.Reflection;
 using HarmonyLib;
 using ModTek.Common;
 using ModTek.Common.Globals;
+using ModTek.Preloader.AssemblyResolution;
 using Mono.Cecil;
 using MonoMod.Core.Platforms;
 
@@ -50,7 +51,7 @@ internal static class CoreClrInliningPrescanner
         var scannedAssemblies = 0;
         var specCount = 0;
 
-        using (var resolver = ShimmedAssemblyCache.CreateReadOnlyResolver())
+        using (var resolver = AssemblyResolver.CreateReadOnlyMonoCecilResolver())
         {
             var readerParams = new ReaderParameters { ReadingMode = ReadingMode.Deferred, AssemblyResolver = resolver };
             foreach (var dllPath in EnumerateModAssemblies())
