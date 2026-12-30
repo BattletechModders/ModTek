@@ -94,16 +94,9 @@ internal sealed class AssemblyResolver
             var path = Path.GetFullPath(assemblyFile);
             assemblyFile = path;
 
-            // dont shim libs we dont need to (not necessary since we know, or already done)
+            // dont shim libs or already shimmed output
             if (AssemblyFileSets.Contains(path, AssemblyFileSets.Shimmed)
                 || AssemblyFileSets.Contains(path, AssemblyFileSets.Lib))
-            {
-                return;
-            }
-
-            // Managed game assemblies don't need rewriting except Assembly-CSharp.dll, which references legacy 0Harmony 1.2.
-            if (AssemblyFileSets.Contains(path, AssemblyFileSets.Managed)
-                && !string.Equals(Path.GetFileName(path), "Assembly-CSharp.dll", StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }

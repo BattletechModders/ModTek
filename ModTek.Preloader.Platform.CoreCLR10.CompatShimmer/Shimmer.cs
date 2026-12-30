@@ -8,14 +8,19 @@ public static class Shimmer
 {
     public static bool Shim(AssemblyDefinition assembly)
     {
-        if (!IsModAssembly(assembly))
+        if (assembly.Name.Name == UnityCoreModuleRewriter.AssemblyName)
         {
-            return false;
+            return UnityCoreModuleRewriter.Patch(assembly);
         }
 
-        var accessGranted = AccessChecksRewriter.AddIgnoresAccessChecksTo(assembly);
-        var coreClrCompat = CoreClrCompatRewriter.Patch(assembly);
-        return accessGranted || coreClrCompat;
+        if (IsModAssembly(assembly))
+        {
+            var accessGranted = AccessChecksRewriter.AddIgnoresAccessChecksTo(assembly);
+            var coreClrCompat = CoreClrCompatRewriter.Patch(assembly);
+            return accessGranted || coreClrCompat;
+        }
+
+        return false;
     }
 
     private static bool IsModAssembly(AssemblyDefinition assembly)

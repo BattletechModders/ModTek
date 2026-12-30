@@ -38,6 +38,7 @@ For modders:
 - feat!: Injector assemblies now must have file names ending with `Injector.dll`.
 - feat: Added a Shimmer plugin framework based on the existing Injector framework but for dynamically loaded dlls.
   [Shimmers](doc/SHIMMERS.md) are useful to fix broken or outdated dlls, e.g. repacing Harmony1 with HarmonyX where necessary.
+- fix: Shimmers that improve CoreCLR compatibility.
 - chore!: Removed `mod.json` `EnableAssemblyVersionCheck`; version mismatches now always resolve to loaded assemblies in the preloader.
 - chore!: Removed support for `Mods/ModTek/AssembliesOverride/`.
 - chore!: ModTek now ships and loads Newtonsoft.Json 13.0.4 and replaces the game-provided Newtonsoft.Json 10.0.3
