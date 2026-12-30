@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using BattleTech;
 using ModTek.Common.Utils;
 using ModTek.Features.Manifest.BTRL;
@@ -122,23 +123,55 @@ internal class MergeCache
         }
     }
 
-    private void CacheUpdate(CacheKey key, MergeCacheEntry queuedEntry)
+    private sealed class PendingMergeWork
     {
-        try
+        internal CacheKey Key;
+        internal MergeCacheEntry QueuedEntry;
+        internal VersionManifestEntry ManifestEntry;
+        internal bool WasOutdated;
+        internal string PreloadedBundleContent;
+        internal bool HasBundleContent;
+        internal bool Succeeded;
+        internal Exception ReadError;
+        internal Exception MergeError;
+    }
+
+    // runs on worker threads
+    private static void RunMerge(PendingMergeWork work)
+    {
+        if (work.ManifestEntry == null)
         {
-            var manifestEntry = BetterBTRL.Instance.EntryByIDAndType(key.Id, key.Type);
-            var content = ModsManifest.GetText(manifestEntry);
-            if (content == null)
+            work.MergeError = new InvalidOperationException("No manifest entry to merge into");
+            return;
+        }
+
+        var content = work.PreloadedBundleContent;
+        if (!work.HasBundleContent)
+        {
+            try
             {
+                content = File.ReadAllText(work.ManifestEntry.FilePath);
+            }
+            catch (Exception e)
+            {
+                work.ReadError = e;
                 return;
             }
-            SetHasChangedAndRemoveIndex();
-            CachedMerges[key] = queuedEntry;
-            queuedEntry.Merge(content);
+        }
+
+        if (content == null)
+        {
+            return;
+        }
+
+        try
+        {
+            work.QueuedEntry.Merge(content);
+            work.Succeeded = true;
         }
         catch (Exception e)
         {
-            Log.Main.Info?.Log($"MergeCache: Couldn't merge {key} as {queuedEntry}", e);
+            work.MergeError = e;
         }
     }
 
@@ -161,31 +194,84 @@ internal class MergeCache
         var sliderText = "Building Merge Cache";
         yield return new ProgressReport(0, sliderText, "", true);
 
-        var countCurrent = 0;
-        var countMax = (float)QueuedMerges.Count;
-
-        // find entries missing in cache
+        var pending = new List<PendingMergeWork>();
         foreach (var kv in QueuedMerges.OrderBy(kv => kv.Key.Type).ThenBy(kv => kv.Key.Id))
         {
             var key = kv.Key;
             var queuedEntry = kv.Value;
 
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{key.Type}\n{key.Id}");
-
             if (CachedMerges.TryGetValue(key, out var cachedEntry))
             {
                 cachedEntry.CacheHit = true;
-
-                if (!cachedEntry.Equals(queuedEntry))
+                if (cachedEntry.Equals(queuedEntry) && File.Exists(cachedEntry.CachedAbsolutePath))
                 {
-                    Log.Main.Info?.Log($"MergeCache: {key} outdated in cache.");
-                    CacheUpdate(key, queuedEntry);
+                    continue;
                 }
+
+                pending.Add(new PendingMergeWork
+                {
+                    Key = key,
+                    QueuedEntry = queuedEntry,
+                    WasOutdated = true
+                });
             }
             else
             {
-                Log.Main.Info?.Log($"MergeCache: {key} missing in cache.");
-                CacheUpdate(key, queuedEntry);
+                pending.Add(new PendingMergeWork
+                {
+                    Key = key,
+                    QueuedEntry = queuedEntry,
+                    WasOutdated = false
+                });
+            }
+        }
+
+        if (pending.Count > 0)
+        {
+            // AssetBundle.LoadAsset must run on Unity's main thread; file-backed merges run across worker threads.
+            foreach (var work in pending)
+            {
+                work.ManifestEntry = BetterBTRL.Instance.EntryByIDAndType(work.Key.Id, work.Key.Type);
+                if (work.ManifestEntry != null && !string.IsNullOrEmpty(work.ManifestEntry.AssetBundleName))
+                {
+                    work.HasBundleContent = true;
+                    work.PreloadedBundleContent = ModsManifest.GetText(work.ManifestEntry);
+                }
+            }
+
+            yield return new ProgressReport(0.5f, sliderText, $"Merging {pending.Count} file(s)", true);
+            Parallel.ForEach(pending, RunMerge);
+
+            foreach (var work in pending)
+            {
+                Log.Main.Info?.Log(
+                    work.WasOutdated
+                        ? $"MergeCache: {work.Key} outdated in cache."
+                        : $"MergeCache: {work.Key} missing in cache."
+                );
+
+                if (work.ReadError != null)
+                {
+                    Log.Main.Warning?.Log($"\t\tCan't read file at path {work.ManifestEntry.FilePath}", work.ReadError);
+                }
+
+                if (work.Succeeded)
+                {
+                    // Only store the cache entry after Merge succeeded so a failing merge is retried and never points to stale output.
+                    SetHasChangedAndRemoveIndex();
+                    CachedMerges[work.Key] = work.QueuedEntry;
+                }
+                else
+                {
+                    if (work.MergeError != null)
+                    {
+                        Log.Main.Info?.Log($"MergeCache: Couldn't merge {work.Key} as {work.QueuedEntry}", work.MergeError);
+                    }
+                    if (CachedMerges.Remove(work.Key))
+                    {
+                        SetHasChangedAndRemoveIndex();
+                    }
+                }
             }
         }
 
