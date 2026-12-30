@@ -5,8 +5,9 @@ using Mono.Cecil;
 namespace ModTek.Preloader.Harmony12X;
 
 // Mono ignores two IL metadata quirks that CoreCLR rejects on load:
-//  1. Pure-IL assemblies compiled with PlatformTarget=x86 (CorFlags ILOnly | Required32Bit): x64 CoreCLR throws
-//     FileLoadException ("assembly architecture is not compatible"). Clearing Required32Bit yields AnyCPU.
+//  1. Pure-IL assemblies compiled for one CPU: PlatformTarget=x86 (CorFlags ILOnly | Required32Bit) fails on any 64-bit
+//     CoreCLR, PlatformTarget=x64 fails on arm64 (Apple Silicon), both with FileLoadException ("assembly architecture is
+//     not compatible"). An I386 header without Required32Bit is AnyCPU.
 //  2. Obfuscators such as ConfuserEx 1.2.0 nest helper types under the global <Module> TypeDef: CoreCLR throws
 //     BadImageFormatException ("Enclosing type(s) not found"). Promoting them to top-level types preserves their
 //     methods, nested children, and metadata tokens while keeping <Module> valid on CoreCLR.
@@ -14,21 +15,24 @@ internal static class CoreClrCompatRewriter
 {
     internal static bool Patch(AssemblyDefinition assembly)
     {
-        var changed = ClearRequired32Bit(assembly) | UnnestModuleTypes(assembly);
+        var changed = MakeAnyCpu(assembly) | UnnestModuleTypes(assembly);
         return changed;
     }
 
-    private static bool ClearRequired32Bit(AssemblyDefinition assembly)
+    private static bool MakeAnyCpu(AssemblyDefinition assembly)
     {
         var module = assembly.MainModule;
+        // only pure IL can be retargeted, mixed-mode and ReadyToRun images carry native code for their CPU
         if ((module.Attributes & ModuleAttributes.ILOnly) == 0
-            || (module.Attributes & ModuleAttributes.Required32Bit) == 0)
+            || (module.Architecture == TargetArchitecture.I386
+                && (module.Attributes & ModuleAttributes.Required32Bit) == 0))
         {
             return false;
         }
 
-        module.Attributes &= ~ModuleAttributes.Required32Bit;
-        Logger.Main.Log($"Assembly {assembly.Name.Name} cleared 32BITREQUIRED flag (pure IL -> AnyCPU).");
+        Logger.Main.Log($"Assembly {assembly.Name.Name} retargeted from {module.Architecture} ({module.Attributes}) to AnyCPU.");
+        module.Architecture = TargetArchitecture.I386;
+        module.Attributes &= ~(ModuleAttributes.Required32Bit | ModuleAttributes.Preferred32Bit);
         return true;
     }
 
