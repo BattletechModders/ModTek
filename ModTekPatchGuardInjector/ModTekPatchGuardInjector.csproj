@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\CommonNetStandard.props" />
+
+  <ItemGroup>
+    <_injectorConfigs Include="ModTekPatchGuardInjector.*.xml" />
+  </ItemGroup>
+
+  <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy Condition="'$(U2018DeployGameDir)' != ''" SourceFiles="$(TargetPath);@(_injectorConfigs)" DestinationFolder="$(U2018DeployGameDir)\$(ModTekInjectorsPath)" />
+    <Copy Condition="'$(U7DeployGameDir)' != ''" SourceFiles="$(TargetPath);@(_injectorConfigs)" DestinationFolder="$(U7DeployGameDir)\$(ModTekInjectorsPath)" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil">
+      <PrivateAssets>All</PrivateAssets>
+      <ExcludeAssets>runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+</Project>

@@ -12,6 +12,8 @@ public class Additions
     public AddField[] AddField = [];
     [XmlElement(ElementName = "AddEnumConstant")]
     public AddEnumConstant[] AddEnumConstant = [];
+    [XmlElement(ElementName = "ModifyField")]
+    public ModifyField[] ModifyField = [];
 }
 
 public abstract class AssemblyAddition
@@ -52,6 +54,21 @@ public class AddField : MemberAddition
     public override string ToString()
     {
         return $"{base.ToString()}:{Name}:{OfType}:{Attributes}";
+    }
+}
+
+[XmlType("ModifyField")]
+[XmlRoot(ElementName = "ModifyField")]
+public class ModifyField : MemberAddition
+{
+    [XmlAttribute("Name")]
+    public string Name;
+    [XmlAttribute("Writable")]
+    public bool Writable;
+
+    public override string ToString()
+    {
+        return $"{base.ToString()}:{Name}:{Writable}";
     }
 }
 

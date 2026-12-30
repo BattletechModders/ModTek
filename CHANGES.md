@@ -32,6 +32,9 @@ For modders:
   - Unity 7 support requires a working Unity 7 installation, e.g. BT-UCU.
 - fix: `NullableLogger` level logging is now a no-op outside Unity, allowing code that uses it to run in unit tests.
 - feat: Support for netstandard2 HarmonyX Emit.Label references. In theory allows mods to be based on netstandard2 HarmonyX.
+- feat: Added `ModTekPatchGuardInjector` to guard Harmony patches the existing prescanner, required for CoreCLR.
+  Configure targets with cumulative `ModTekPatchGuardInjector.*.xml` files; see [Injectors](doc/INJECTORS.md).
+- feat: `ModTekSimpleInjector` supports `ModifyField Writable="true"` to make existing readonly fields writable.
 - feat!: Injector assemblies now must have file names ending with `Injector.dll`.
 - feat: Added a Shimmer plugin framework based on the existing Injector framework but for dynamically loaded dlls.
   [Shimmers](doc/SHIMMERS.md) are useful to fix broken or outdated dlls, e.g. repacing Harmony1 with HarmonyX where necessary.

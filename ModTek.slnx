@@ -16,6 +16,7 @@
   <Project Path="ModTek.Preloader.Platform.Mono472\ModTek.Preloader.Platform.Mono472.csproj" Type="Classic C#" />
   <Project Path="ModTek.Preloader\ModTek.Preloader.csproj" Type="Classic C#" />
   <Project Path="ModTekInjector\ModTekInjector.csproj" Type="Classic C#" />
+  <Project Path="ModTekPatchGuardInjector\ModTekPatchGuardInjector.csproj" Type="Classic C#" />
   <Project Path="ModTekSimpleInjector\ModTekSimpleInjector.csproj" Type="Classic C#" />
   <Project Path="ModTek\ModTek.csproj" Type="Classic C#" />
 </Solution>

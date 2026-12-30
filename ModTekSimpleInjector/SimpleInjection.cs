@@ -12,7 +12,9 @@ internal class SimpleInjection
 {
     private readonly ModuleDefinition[] _resolveInModules;
     private readonly ModuleDefinition _moduleDefinition;
-    private readonly CustomAttribute _customAttribute;
+    private readonly string _sourceFile;
+    private readonly string _comment;
+    private CustomAttribute _customAttribute;
     private readonly TypeDefinition _typeDefinition;
     public SimpleInjection(
         string sourceFile,
@@ -44,10 +46,8 @@ internal class SimpleInjection
         modules.Add(resolver.Resolve(new AssemblyNameReference("System.Core", null)).MainModule);
         _resolveInModules = modules.ToArray();
 
-        _customAttribute = CreateCustomAttribute(_moduleDefinition, "ModTekSimpleInjector", "InjectedAttribute", [
-            new ParameterInfo("source", sourceFile),
-            new ParameterInfo("comment", addition.Comment)
-        ]);
+        _sourceFile = sourceFile;
+        _comment = addition.Comment;
 
         _typeDefinition = _moduleDefinition.GetType(addition.ToType)
             ?? throw new ArgumentException($"Unable to resolve type {addition.ToType} in assembly {addition.InAssembly}");
@@ -83,8 +83,37 @@ internal class SimpleInjection
         var typeReference = ResolveType(fieldAddition.OfType);
         var typeReferenceImported = _moduleDefinition.ImportReference(typeReference);
         var fieldDefinition = new FieldDefinition(fieldAddition.Name, fieldAddition.Attributes, typeReferenceImported);
-        fieldDefinition.CustomAttributes.Add(_customAttribute);
+        fieldDefinition.CustomAttributes.Add(GetOrCreateCustomAttribute());
         _typeDefinition.Fields.Add(fieldDefinition);
+    }
+
+    internal void Inject(ModifyField modifyField)
+    {
+        if (!modifyField.Writable)
+        {
+            Console.WriteLine($"{modifyField}: Writable is not set; skipping");
+            return;
+        }
+        var field = _typeDefinition.Fields.SingleOrDefault(f => f.Name == modifyField.Name);
+        if (field == null)
+        {
+            Console.WriteLine($"Field {modifyField.ToType}.{modifyField.Name} not found; left as it is");
+            return;
+        }
+        if (!field.IsInitOnly)
+        {
+            return;
+        }
+        Console.WriteLine($"Making readonly field {modifyField.ToType}.{modifyField.Name} writable");
+        field.IsInitOnly = false;
+    }
+
+    private CustomAttribute GetOrCreateCustomAttribute()
+    {
+        return _customAttribute ??= CreateCustomAttribute(_moduleDefinition, "ModTekSimpleInjector", "InjectedAttribute", [
+            new ParameterInfo("source", _sourceFile),
+            new ParameterInfo("comment", _comment)
+        ]);
     }
 
     internal void Inject(AddEnumConstant enumConstant)
@@ -98,7 +127,7 @@ internal class SimpleInjection
         {
             Constant = enumConstant.Value
         };
-        fieldDefinition.CustomAttributes.Add(_customAttribute);
+        fieldDefinition.CustomAttributes.Add(GetOrCreateCustomAttribute());
         _typeDefinition.Fields.Add(fieldDefinition);
     }
 

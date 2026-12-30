@@ -60,4 +60,11 @@ Names starting with "example" are ignored.
   <AddEnumConstant ToType="HBS.Logging.LogLevel" InAssembly="Assembly-CSharp"
     Name="exampleEnumConstant" Value="100" />
 
+  <!--
+  ModifyField changes an existing field. Writable="true" clears readonly so the field can be set at runtime.
+  Names starting with "example" are ignored.
+  -->
+  <ModifyField ToType="WwiseDefinitions" InAssembly="Assembly-CSharp"
+    Name="exampleStaticField" Writable="true" />
+
 </ModTekSimpleInjector>

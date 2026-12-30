@@ -80,5 +80,18 @@ internal static class Injector
                 injection.Inject(addition);
             }
         }
+
+        if (additions.ModifyField is { Length: > 0 })
+        {
+            foreach (var addition in additions.ModifyField)
+            {
+                if (addition.Name.StartsWith("example"))
+                {
+                    continue;
+                }
+                var injection = new SimpleInjection(sourceFile, resolver, addition);
+                injection.Inject(addition);
+            }
+        }
     }
 }
