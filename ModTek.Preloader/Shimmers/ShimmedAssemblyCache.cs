@@ -104,7 +104,14 @@ internal class ShimmedAssemblyCache
 
     private static bool IsEntryCurrent(CacheEntry entry)
     {
-        return File.Exists(ResolveOriginalPath(entry.OriginalPath)) && File.Exists(entry.AbsolutePath);
+        if (string.IsNullOrEmpty(entry.OriginalPath) || string.IsNullOrEmpty(entry.AbsolutePath))
+        {
+            return false;
+        }
+        var originalPath = ResolveOriginalPath(entry.OriginalPath);
+        return File.Exists(originalPath)
+            && CacheEntry.GetTimeFromFile(originalPath) == entry.Time
+            && File.Exists(entry.AbsolutePath);
     }
 
     private static string ResolveOriginalPath(string originalPath)
@@ -129,9 +136,16 @@ internal class ShimmedAssemblyCache
             {
                 continue;
             }
-            Logger.Main.Log($"Removing stale shimmed assembly `{FileUtils.GetRelativePath(file)}`.");
-            File.Delete(file);
-            changed = true;
+            try
+            {
+                File.Delete(file);
+                changed = true;
+                Logger.Main.Log($"Removing stale shimmed assembly `{FileUtils.GetRelativePath(file)}`.");
+            }
+            catch (Exception e)
+            {
+                Logger.Main.Log($"Failed to remove stale shimmed assembly `{FileUtils.GetRelativePath(file)}`: {e.Message}");
+            }
         }
         return changed;
     }
