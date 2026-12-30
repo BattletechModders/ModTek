@@ -14,8 +14,22 @@ namespace ModTek;
 // TODO probably exposing too much as public, go through usages in RT
 public class ModEntry
 {
+    private string _path;
+    private ModDefEx _modDef;
+    private string _cachedAbsolutePath;
+    private string _cachedRelativePathToMods;
+
     [JsonProperty(Required = Required.Always)]
-    public string Path { get; set; }
+    public string Path
+    {
+        get => _path;
+        set
+        {
+            _path = value;
+            _cachedAbsolutePath = null;
+            _cachedRelativePathToMods = null;
+        }
+    }
 
     // directory based methods, used during normalization
     public bool IsDirectory => Directory.Exists(AbsolutePath);
@@ -31,8 +45,18 @@ public class ModEntry
         }
         return UpdatedOn;
     }
+
+    // the write time stays lazy: a directory listing can return an old one for hard-linked files (Vortex deployments)
+    internal void SetKnownFile(string fullPath, string relativeToModDir)
+    {
+        _path = relativeToModDir;
+        _cachedAbsolutePath = fullPath;
+        _cachedRelativePathToMods = null;
+        customResourceEntry = null;
+    }
+
     public string FileNameWithoutExtension => System.IO.Path.GetFileNameWithoutExtension(Path);
-    internal string RelativePathToMods => FileUtils.GetRealRelativePath(AbsolutePath, FilePaths.ModsDirectory);
+    internal string RelativePathToMods => _cachedRelativePathToMods ??= FileUtils.GetRealRelativePath(AbsolutePath, FilePaths.ModsDirectory);
 
     internal bool IsJson => FileUtils.IsJson(Path);
     internal bool IsTxt => FileUtils.IsTxt(Path);
@@ -63,10 +87,22 @@ public class ModEntry
     }
 
     [JsonIgnore]
-    public ModDefEx ModDef { get; set; }
+    public ModDefEx ModDef
+    {
+        get => _modDef;
+        set
+        {
+            if (!ReferenceEquals(_modDef, value))
+            {
+                _modDef = value;
+                _cachedAbsolutePath = null;
+                _cachedRelativePathToMods = null;
+            }
+        }
+    }
 
     [JsonIgnore]
-    public string AbsolutePath => ModDef.GetFullPath(Path);
+    public string AbsolutePath => _cachedAbsolutePath ??= ModDef.GetFullPath(Path);
 
     public override string ToString()
     {
@@ -97,11 +133,11 @@ public class ModEntry
     private VersionManifestEntry customResourceEntry;
     internal VersionManifestEntry CreateVersionManifestEntry()
     {
-        return customResourceEntry = customResourceEntry ?? new VersionManifestEntry(
+        return customResourceEntry ??= new VersionManifestEntry(
             Id,
             AbsolutePath,
             Type,
-            VersionManifestEntryExtensions.UpdatedOnLazyTracking,
+            UpdatedOn,
             "1",
             AssetBundleName,
             AssetBundlePersistent

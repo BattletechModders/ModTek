@@ -81,7 +81,7 @@ internal static class ModsManifest
 
         foreach (var modDef in mods)
         {
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, modDef.Name, true);
+            yield return new ProgressReport(countCurrent++ / countMax, sliderText, modDef.Name);
 
             AddImplicitManifest(modDef);
 
@@ -122,29 +122,42 @@ internal static class ModsManifest
         }
         else if (entry.IsFile)
         {
-            if (BTConstants.CType(entry.Type, out var customType) && customType == CustomType.AdvancedJSONMerge)
-            {
-                ExpandAdvancedMerges(entry);
-            }
-            else
-            {
-                AddModEntry(entry);
-            }
-
+            AddKnownFileModEntry(entry);
         }
         else if (entry.IsDirectory)
         {
-            var patterns = entry.Type == nameof(SoundBankDef) ? new[] { FileUtils.JSON_TYPE } : null;
-            foreach (var file in FileUtils.FindFiles(entry.AbsolutePath, patterns))
+            var filterJsonOnly = entry.Type == nameof(SoundBankDef);
+            foreach (var fullName in Directory.EnumerateFiles(entry.AbsolutePath, "*", SearchOption.AllDirectories))
             {
+                if (FileUtils.FileIsOnDenyList(fullName))
+                {
+                    continue;
+                }
+                if (filterJsonOnly && !fullName.EndsWith(FileUtils.JSON_TYPE, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 var copy = entry.copy();
-                copy.Path = FileUtils.GetRealRelativePath(file, modDef.Directory);
-                NormalizeAndExpandAndAddModEntries(modDef, copy); // could lead to adv json merges that again expand
+                copy.SetKnownFile(fullName, FileUtils.GetRealRelativePath(fullName, modDef.Directory));
+                AddKnownFileModEntry(copy);
             }
         }
         else
         {
             Log.Main.Warning?.Log($"\tCould not find path {entry.RelativePathToMods}.");
+        }
+    }
+
+    private static void AddKnownFileModEntry(ModEntry entry)
+    {
+        if (BTConstants.CType(entry.Type, out var customType) && customType == CustomType.AdvancedJSONMerge)
+        {
+            ExpandAdvancedMerges(entry);
+        }
+        else
+        {
+            AddModEntry(entry);
         }
     }
 

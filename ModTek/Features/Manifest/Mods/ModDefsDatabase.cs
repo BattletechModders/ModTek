@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ModTek.Common.Utils;
 using ModTek.Misc;
 using ModTek.UI;
 using ModTek.Util;
@@ -108,7 +109,7 @@ internal static class ModDefsDatabase
         string[] modJsons;
         if (ModTek.Config.SearchModsInSubDirectories)
         {
-            modJsons = Directory.GetFiles(FilePaths.ModsDirectory, FilePaths.MOD_JSON_NAME, SearchOption.AllDirectories);
+            modJsons = FileUtils.FindModFilesSkippingDataTrees(FilePaths.ModsDirectory, FilePaths.MOD_JSON_NAME).ToArray();
         }
         else
         {
@@ -159,7 +160,7 @@ internal static class ModDefsDatabase
                 continue;
             }
 
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{modDef.Name}\n{modDef.Version}", true);
+            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{modDef.Name}\n{modDef.Version}");
 
             // expand the manifest (parses all JSON as well)
             if (!CheckManifest(modDef))

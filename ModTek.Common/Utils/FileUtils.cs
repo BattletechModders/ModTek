@@ -31,12 +31,23 @@ internal static class FileUtils
         }
 
         basePath = Path.GetFullPath(basePath);
-        if (basePath.Last() != Path.DirectorySeparatorChar)
+        if (basePath.Length > 0 && basePath[basePath.Length - 1] != Path.DirectorySeparatorChar)
         {
             basePath += Path.DirectorySeparatorChar;
         }
 
-        var pathUri = new Uri(Path.GetFullPath(absolutePath), UriKind.Absolute);
+        var fullPath = Path.GetFullPath(absolutePath);
+        // Fast path for ordinary local files directly under basePath: avoids two Uri allocations + UnescapeDataString
+        // per manifest file (~32k+ files in large modpacks). Keeps URI handling for UNC/other roots and directory refs.
+        if (IsLocalRoot(basePath)
+            && fullPath.Length > basePath.Length
+            && fullPath[fullPath.Length - 1] != Path.DirectorySeparatorChar
+            && fullPath.StartsWith(basePath, StringComparison.Ordinal))
+        {
+            return fullPath.Substring(basePath.Length);
+        }
+
+        var pathUri = new Uri(fullPath, UriKind.Absolute);
         var rootUri = new Uri(basePath, UriKind.Absolute);
 
         if (pathUri.Scheme != rootUri.Scheme)
@@ -53,6 +64,36 @@ internal static class FileUtils
         }
 
         return relativePath;
+    }
+
+    private static bool IsLocalRoot(string normalizedBasePath)
+    {
+        if (Path.DirectorySeparatorChar == '\\')
+        {
+            return normalizedBasePath.Length >= 3 && normalizedBasePath[1] == ':' && normalizedBasePath[2] == '\\';
+        }
+        return normalizedBasePath.Length >= 1 && normalizedBasePath[0] == '/';
+    }
+
+    // Walks Mods/ for mod.json or *.dll using kernel-filtered Directory.GetFiles while skipping Mods/.modtek
+    // (which contains thousands of cached merges and shimmed/injected DLL copies).
+    internal static List<string> FindModFilesSkippingDataTrees(string modsDirectory, string searchPattern)
+    {
+        var results = new List<string>();
+        if (!Directory.Exists(modsDirectory))
+        {
+            return results;
+        }
+
+        results.AddRange(Directory.GetFiles(modsDirectory, searchPattern));
+        foreach (var directory in Directory.GetDirectories(modsDirectory))
+        {
+            if (!string.Equals(Path.GetFileName(directory), ".modtek", StringComparison.OrdinalIgnoreCase))
+            {
+                results.AddRange(Directory.GetFiles(directory, searchPattern, SearchOption.AllDirectories));
+            }
+        }
+        return results;
     }
 
     private static readonly string[] IGNORE_LIST =
