@@ -84,5 +84,28 @@ Feature-based list, newest first; no commit/PR references.
   - Action: fix - build `ModTek.slnx` with the shared game-dir/deploy props and
     adapt fork packaging/tests.
 
+## Not backported from BTUCU
+
+- SettingsOverrides
+  - `SettingsOverrides` merging into another mod's settings/data files:
+    not supported because mods are not supposed to change other mods' settings directly.
+    It needs to be argued why existing mechanisms are not good enough:
+    - custom resources act as shared configuration between mods
+    - mods can call mods directly, that does require some coordination first
+- YAML def/merge support
+  - not supported because yaml is more complex
+    and therefore more restrictive when trying to improve performance.
+    There is no simdjson alternative.
+- ModBugFixes:
+  - can be implementing using new shimming framework
+  - mod specific fixes are not supposed to be implemented in ModTek
+- `NoInlining` fixes:
+  - Mod specific fixes should all be done outside ModTek via ModTekPatchGuardInjector
+- MonoMod.Core fixes:
+  - What: Local MonoMod.Core 1.3.6 workarounds for the CoreCLR allocator spin and SELinux writable-copy issue.
+  - Action: help HarmonyX upgrade to a MonoMod version that includes these fixes.
+            or provide a MonoMod backported version via a forked github repo.
+  - Reason: btmodders ModTek does not yet have these symptoms
+
 [bt-modtek]: https://github.com/BattletechModders/ModTek
 [btucu-modtek]: https://github.com/BATTLETECH-Unofficial-Community-Update/ModTek
