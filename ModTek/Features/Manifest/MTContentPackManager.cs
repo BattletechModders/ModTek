@@ -42,7 +42,7 @@ internal class MTContentPackManager
         using (var stringReader = new StringReader(manifestCsv.text))
         using (var csvReader = new CSVReader(stringReader))
             addendum.LoadFromCSV(csvReader);
-        BetterBTRL.Instance.ApplyAddendum(addendum);
+        BetterBTRL.Instance.ApplyAddendum(addendum, refresh: false);
     }
 
     internal void UnloadAll()
@@ -51,7 +51,7 @@ internal class MTContentPackManager
         {
             var name = kv.Key;
             var bundle = kv.Value;
-            BetterBTRL.Instance.RemoveAddendum(AddendumNameFromBundleName(name));
+            BetterBTRL.Instance.RemoveAddendum(AddendumNameFromBundleName(name), refresh: false);
             bundle.Unload(true);
         }
         loadedBundles.Clear();
