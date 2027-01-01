@@ -11,8 +11,7 @@ using Newtonsoft.Json;
 // ReSharper disable once CheckNamespace
 namespace ModTek;
 
-// TODO probably exposing too much as public, go through usages in RT
-public class ModEntry
+internal class ModEntry
 {
     [JsonProperty(Required = Required.Always)]
     public string Path { get; set; }
@@ -23,6 +22,8 @@ public class ModEntry
     // file based methods
     public bool IsFile => File.Exists(AbsolutePath);
     private DateTime UpdatedOn = VersionManifestEntryExtensions.UpdatedOnLazyTracking;
+
+    // get write time lazy: a directory listing can return an old one for hard-linked files (Vortex deployments)
     internal DateTime GetUpdatedOnForTracking()
     {
         if (UpdatedOn == VersionManifestEntryExtensions.UpdatedOnLazyTracking)
@@ -31,8 +32,22 @@ public class ModEntry
         }
         return UpdatedOn;
     }
+
+    internal void Initialize(string absolutePath)
+    {
+        AbsolutePath = absolutePath;
+        RelativePathToMods = null;
+        ManifestEntry = null;
+    }
+
     public string FileNameWithoutExtension => System.IO.Path.GetFileNameWithoutExtension(Path);
-    internal string RelativePathToMods => FileUtils.GetRealRelativePath(AbsolutePath, FilePaths.ModsDirectory);
+
+    internal string RelativePathToMods
+    {
+        // lazy since its not used everywhere, saves performance
+        get => field ??= FileUtils.GetRealRelativePathFromFullPaths(AbsolutePath, FilePaths.ModsDirectory);
+        private set;
+    }
 
     internal bool IsJson => FileUtils.IsJson(Path);
     internal bool IsTxt => FileUtils.IsTxt(Path);
@@ -63,10 +78,7 @@ public class ModEntry
     }
 
     [JsonIgnore]
-    public ModDefEx ModDef { get; set; }
-
-    [JsonIgnore]
-    public string AbsolutePath => ModDef.GetFullPath(Path);
+    public string AbsolutePath { get; private set; }
 
     public override string ToString()
     {
@@ -94,17 +106,17 @@ public class ModEntry
     }
 
     [JsonIgnore]
-    private VersionManifestEntry customResourceEntry;
-    internal VersionManifestEntry CreateVersionManifestEntry()
+    internal VersionManifestEntry ManifestEntry
     {
-        return customResourceEntry = customResourceEntry ?? new VersionManifestEntry(
+        get => field ??= new VersionManifestEntry(
             Id,
             AbsolutePath,
             Type,
-            VersionManifestEntryExtensions.UpdatedOnLazyTracking,
+            UpdatedOn,
             "1",
             AssetBundleName,
             AssetBundlePersistent
         );
+        private set;
     }
 }

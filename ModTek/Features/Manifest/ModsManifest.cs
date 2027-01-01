@@ -114,7 +114,7 @@ internal static class ModsManifest
 
     private static void NormalizeAndExpandAndAddModEntries(ModDefEx modDef, ModEntry entry)
     {
-        entry.ModDef = modDef;
+        entry.Initialize(modDef.GetFullPath(entry.Path));
 
         if (entry.AssetBundleName != null)
         {
@@ -122,29 +122,41 @@ internal static class ModsManifest
         }
         else if (entry.IsFile)
         {
-            if (BTConstants.CType(entry.Type, out var customType) && customType == CustomType.AdvancedJSONMerge)
-            {
-                ExpandAdvancedMerges(entry);
-            }
-            else
-            {
-                AddModEntry(entry);
-            }
-
+            AddFileEntry(entry);
         }
         else if (entry.IsDirectory)
         {
-            var patterns = entry.Type == nameof(SoundBankDef) ? new[] { FileUtils.JSON_TYPE } : null;
-            foreach (var file in FileUtils.FindFiles(entry.AbsolutePath, patterns))
+            var modDirectoryPrefix = modDef.Directory + Path.DirectorySeparatorChar;
+            // fix SoundBankDef directories have 2 types of data (*.bnk to be ignored; and *.json to be parsed)
+            var searchPattern = entry.Type == nameof(SoundBankDef) ? "*.json" : "*";
+            foreach (var fullName in Directory.EnumerateFiles(entry.AbsolutePath, searchPattern, SearchOption.AllDirectories))
             {
+                if (FileUtils.FileIsOnDenyList(fullName))
+                {
+                    continue;
+                }
+
                 var copy = entry.copy();
-                copy.Path = FileUtils.GetRealRelativePath(file, modDef.Directory);
-                NormalizeAndExpandAndAddModEntries(modDef, copy); // could lead to adv json merges that again expand
+                copy.Path = fullName[modDirectoryPrefix.Length..];
+                copy.Initialize(fullName);
+                AddFileEntry(copy);
             }
         }
         else
         {
             Log.Main.Warning?.Log($"\tCould not find path {entry.RelativePathToMods}.");
+        }
+    }
+
+    private static void AddFileEntry(ModEntry entry)
+    {
+        if (BTConstants.CType(entry.Type, out var customType) && customType == CustomType.AdvancedJSONMerge)
+        {
+            ExpandAdvancedMerges(entry);
+        }
+        else
+        {
+            AddModEntry(entry);
         }
     }
 
@@ -287,7 +299,7 @@ internal static class ModsManifest
         if (entry.AddToAddendum != null)
         {
             LogModEntryAction("AddToAddendum", entry);
-            BetterBTRL.Instance.AddAddendumOverrideEntry(entry.AddToAddendum, entry.CreateVersionManifestEntry());
+            BetterBTRL.Instance.AddAddendumOverrideEntry(entry.AddToAddendum, entry.ManifestEntry);
         }
         else
         {

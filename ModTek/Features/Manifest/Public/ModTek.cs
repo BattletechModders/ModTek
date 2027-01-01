@@ -7,5 +7,5 @@ namespace ModTek;
 
 public static partial class ModTek
 {
-    public static readonly Dictionary<string, ModDefEx> allModDefs = ModDefsDatabase.allModDefs;
+    internal static readonly Dictionary<string, ModDefEx> allModDefs = ModDefsDatabase.allModDefs;
 }

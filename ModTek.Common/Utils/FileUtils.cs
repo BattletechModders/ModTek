@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text;
 using ModTek.Common.Globals;
 
@@ -27,8 +26,13 @@ internal static class FileUtils
     {
         basePath = Path.GetFullPath(basePath);
         var fullPath = Path.GetFullPath(absolutePath);
+        return GetRealRelativePathFromFullPaths(fullPath, basePath);
+    }
 
-        // fast and quick comparison if absolutePath is below basePath
+    // both paths must already be full and normalized (no relative segments)
+    internal static string GetRealRelativePathFromFullPaths(string fullPath, string basePath)
+    {
+        // fast and quick comparison if fullPath is below basePath
         // saves around 300ms to 100ms on big modpacks
         {
             var baseLength = basePath.Length;
@@ -71,25 +75,21 @@ internal static class FileUtils
 
     private static readonly string[] IGNORE_LIST =
     {
-        ".DS_STORE",
-        "~",
-        ".nomedia"
+        ".DS_STORE", // macOS Finder
+        "~", // Unix backup
+        "desktop.ini" // Windows Explorer
     };
 
     internal static bool FileIsOnDenyList(string filePath)
     {
-        return IGNORE_LIST.Any(x => filePath.EndsWith(x, StringComparison.OrdinalIgnoreCase));
-    }
-
-    internal static List<string> FindFiles(string basePath, params string[] suffixes)
-    {
-        var query = Directory.GetFiles(basePath, "*.*", SearchOption.AllDirectories)
-            .Where(path => !FileIsOnDenyList(path));
-        if (suffixes != null && suffixes.Length > 0)
+        foreach (var ignored in IGNORE_LIST)
         {
-            query = query.Where(path => suffixes.Any(p => path.EndsWith(p, StringComparison.OrdinalIgnoreCase)));
+            if (filePath.EndsWith(ignored, StringComparison.Ordinal))
+            {
+                return true;
+            }
         }
-        return query.ToList();
+        return false;
     }
 
     internal const string JSON_TYPE = ".json";
@@ -122,18 +122,6 @@ internal static class FileUtils
         var index = str.LastIndexOf('.');
         return index >= 0 && str.Substring(index).Equals(ext);
     }
-
-    internal static bool HasStringExtension(this string str)
-    {
-        var ext = str.GetExtension();
-        return ext != null && StringExtensions.Contains(ext);
-    }
-
-    internal static readonly string[] StringExtensions = {
-        JSON_TYPE,
-        CSV_TYPE,
-        TXT_TYPE,
-    };
 
     internal static void CleanDirectory(string path)
     {

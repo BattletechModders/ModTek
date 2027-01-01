@@ -131,7 +131,7 @@ internal class BetterBTRL
 
     internal void AddModEntry(ModEntry modEntry)
     {
-        var entry = modEntry.CreateVersionManifestEntry();
+        var entry = modEntry.ManifestEntry;
         modsManifest.Add(entry);
         currentManifest.SetEntry(entry); // avoids full refresh
         HasChanges = true; // might not be necessary due to direct SetEntry call

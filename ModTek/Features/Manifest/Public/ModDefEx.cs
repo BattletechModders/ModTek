@@ -16,8 +16,7 @@ using Newtonsoft.Json.Linq;
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 namespace ModTek;
 
-// TODO probably exposing too much as public, go through usages in RT
-public class ModDefEx : IEquatable<ModDefEx>
+internal class ModDefEx : IEquatable<ModDefEx>
 {
     // this path will be set at runtime by ModTek
     [JsonIgnore]
