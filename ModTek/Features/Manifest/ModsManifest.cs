@@ -81,7 +81,7 @@ internal static class ModsManifest
 
         foreach (var modDef in mods)
         {
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, modDef.Name, true);
+            yield return new ProgressReport(countCurrent++ / countMax, sliderText, modDef.Name);
 
             AddImplicitManifest(modDef);
 

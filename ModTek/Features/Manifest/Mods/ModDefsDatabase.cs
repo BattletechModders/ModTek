@@ -148,7 +148,7 @@ internal static class ModDefsDatabase
                 continue;
             }
 
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{modDef.Name}\n{modDef.Version}", true);
+            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{modDef.Name}\n{modDef.Version}");
 
             // expand the manifest (parses all JSON as well)
             if (!CheckManifest(modDef))

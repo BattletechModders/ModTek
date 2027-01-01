@@ -62,48 +62,65 @@ internal static class ProgressPanel
             foreach (var workFunc in WorkList)
             {
                 var workEnumerator = workFunc.Invoke();
-                bool didWork;
+                // coalesce reports until the UI frame budget allows an update, but keep the latest pending report
+                ProgressReport? pendingReport = null;
 
-                do
+                while (true)
                 {
                     try
                     {
-                        didWork = workEnumerator.MoveNext();
+                        if (!workEnumerator.MoveNext())
+                        {
+                            break;
+                        }
                     }
                     catch (Exception e)
                     {
-                        Log.Main.Error?.Log("Uncaught ModTek exception!", e);
-
-                        Slider.value = 1.0f;
-                        SliderText.text = "ModTek Died!";
-                        LoadingText.text = $"See \"{FileUtils.GetRelativePath(FilePaths.LogPath)}\"";
-
-                        ModTek.FinishAndCleanup();
-
+                        HandleUncaughtException(e);
                         yield break;
                     }
 
                     var report = workEnumerator.Current;
+                    pendingReport = report;
 
                     if (sw.ElapsedMilliseconds <= FRAME_TIME && !report.ForceFrame)
                     {
                         continue;
                     }
 
-                    Slider.value = report.Progress;
-                    SliderText.text = report.SliderText;
-                    LoadingText.text = report.LoadingText;
-
-                    sw.Reset();
-                    sw.Start();
+                    ApplyReport(report);
+                    pendingReport = null;
+                    sw.Restart();
                     yield return null;
                 }
-                while (didWork);
 
+                if (pendingReport.HasValue)
+                {
+                    ApplyReport(pendingReport.Value);
+                    sw.Restart();
+                }
                 yield return null;
             }
 
             FinishAction.Invoke();
+        }
+
+        private void ApplyReport(ProgressReport report)
+        {
+            Slider.value = report.Progress;
+            SliderText.text = report.SliderText;
+            LoadingText.text = report.LoadingText;
+        }
+
+        private void HandleUncaughtException(Exception e)
+        {
+            Log.Main.Error?.Log("Uncaught ModTek exception!", e);
+
+            Slider.value = 1.0f;
+            SliderText.text = "ModTek Died!";
+            LoadingText.text = $"See \"{FileUtils.GetRelativePath(FilePaths.LogPath)}\"";
+
+            ModTek.FinishAndCleanup();
         }
     }
 
