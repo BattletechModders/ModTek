@@ -105,18 +105,7 @@ internal static class ModDefsDatabase
         var sliderText = "Initializing Mods";
         yield return new ProgressReport(1, sliderText, "");
 
-        string[] modJsons;
-        if (ModTek.Config.SearchModsInSubDirectories)
-        {
-            modJsons = Directory.GetFiles(FilePaths.ModsDirectory, FilePaths.MOD_JSON_NAME, SearchOption.AllDirectories);
-        }
-        else
-        {
-            modJsons = Directory.GetDirectories(FilePaths.ModsDirectory)
-                .Select(d => Path.Combine(d, FilePaths.MOD_JSON_NAME))
-                .Where(File.Exists)
-                .ToArray();
-        }
+        var modJsons = ModsDirectoryScanner.FindModJsonFiles();
 
         if (modJsons.Length == 0)
         {

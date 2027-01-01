@@ -15,9 +15,14 @@ internal class Configuration
     internal readonly string _Description = $"When changing any of the listed settings, copy the relevant parts into `{FileUtils.GetRelativePath(ConfigPath)}`.";
 
     [JsonProperty]
-    internal const string SearchModsInSubDirectories_Description = "Searches recursively all directories for mod.json instead only for directories directly found under Mods. Set to false for pre v2.0 behavior.";
+    internal const string SearchModsInSubDirectoriesMaxDepth_Description = "Maximum directory depth below Mods searched for mod.json.";
     [JsonProperty]
-    internal bool SearchModsInSubDirectories = true;
+    internal int SearchModsInSubDirectoriesMaxDepth = 4;
+
+    [JsonProperty]
+    internal const string SearchModsInSubDirectoriesMaxNestedMods_Description = $"Maximum number of nested mods along a path searched for mod.json within mods.";
+    [JsonProperty]
+    internal int SearchModsInSubDirectoriesMaxNestedMods = 2;
 
     [JsonProperty]
     internal const string ImplicitManifestShouldMergeJSON_Description = "How JSONs in a mods implicit manifest (StreamingAssets) are being treated.";
