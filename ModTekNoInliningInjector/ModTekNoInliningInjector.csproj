@@ -2,7 +2,7 @@
   <Import Project="..\CommonNetStandard.props" />
 
   <ItemGroup>
-    <_injectorConfigs Include="ModTekPatchGuardInjector.*.xml" />
+    <_injectorConfigs Include="ModTekNoInliningInjector.*.xml" />
   </ItemGroup>
 
   <Target Name="CopyFilesToGame" AfterTargets="CopyFilesToOutputDirectory">

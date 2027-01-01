@@ -22,30 +22,29 @@ Preload lookup order, the first assembly load with the same name wins:
 - Modify it so it injects fields you need. Existing readonly fields can be made writable with
   `<ModifyField ... Writable="true" />`.
 
-## ModTekPatchGuardInjector
+## ModTekNoInliningInjector
 
 `CoreClrInliningPrescanner` reads `HarmonyPatch` attributes from mods to prevent CoreCLR inlining,
 but not all harmonypatches are detected, e.g. due to TargetMethod dynamic patch targeting.
 
-`ModTekPatchGuardInjector` guards configured game methods with `NoInlining` and
-`AggressiveOptimization` before load, so CoreCLR tiered compilation and inlining do
-not drop their Harmony patches when the existing HarmonyPatch prescanner cannot cover
-the target.
+`ModTekNoInliningInjector` applies `NoInlining` and `AggressiveOptimization` to configured
+game methods before load, so CoreCLR tiered compilation and inlining do not drop their
+Harmony patches when the existing HarmonyPatch prescanner cannot cover the target.
 
-- Configuration files are named `ModTekPatchGuardInjector.<anything>.xml` and live next
-  to `ModTekPatchGuardInjector.dll`. Any number of files may be used, so mods and packs
+- Configuration files are named `ModTekNoInliningInjector.<anything>.xml` and live next
+  to `ModTekNoInliningInjector.dll`. Any number of files may be used, so mods and packs
   can ship their own configs; all files are processed in sorted order and entries accumulate.
   Duplicate or overlapping targets are harmless. Optional `Comment` is shown in the injector log.
 - `ToType` is a Mono.Cecil type name, e.g. `HBS.Data.DictionaryStore`1` or `Namespace.Outer/Inner`.
   `InAssembly` is required, e.g. `Assembly-CSharp`. `Name` is the optional method name; when omitted,
-  all methods with a body on the type are guarded.
+  all methods with a body on the type receive NoInlining.
   > ```xml
-  > <ModTekPatchGuardInjector>
-  >   <GuardMember InAssembly="Assembly-CSharp" ToType="HBS.Data.DictionaryStore`1" />
-  >   <GuardMember InAssembly="Assembly-CSharp"
+  > <ModTekNoInliningInjector>
+  >   <NoInliningTarget InAssembly="Assembly-CSharp" ToType="HBS.Data.DictionaryStore`1" />
+  >   <NoInliningTarget InAssembly="Assembly-CSharp"
   >     ToType="BattleTech.Assetbundles.AssetBundleManager"
   >     Name="GetAssetFromBundle" />
-  > </ModTekPatchGuardInjector>
+  > </ModTekNoInliningInjector>
   > ```
 
 ## Writing your own injector

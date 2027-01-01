@@ -51,20 +51,20 @@ Do not upstream and avoid merge conflicts:
 Feature-based list, newest first; no commit/PR references.
 
 - Mod compatibility injector configs:
-  - What: BT ModTek provides the `ModTekPatchGuardInjector` and `ModTekSimpleInjector` `ModifyField` support
+  - What: BT ModTek provides the `ModTekNoInliningInjector` and `ModTekSimpleInjector` `ModifyField` support
     but no longer ships mod-specific injector XML. Ship these files under `Mods/ModTek/Injectors/` in the fork
     (or equivalent per-mod/pack files; entries are cumulative and may overlap):
     - `ModTekSimpleInjector.Compatibility.xml`: `<ModifyField>` entries making
       `BattleTech.Rendering.FootstepManager.maxDecals` and `WwiseDefinitions.PERSISTENT_BANK_IDS` writable
       for mods that set those readonly fields.
-    - `ModTekPatchGuardInjector.CustomUnits.xml`: `HBS.Data.DictionaryStore`1` (CustomUnits vehicle salvage).
-    - `ModTekPatchGuardInjector.JwTweaks.xml`: `BattleTech.Save.Core.SaveBlock`1` and
+    - `ModTekNoInliningInjector.CustomUnits.xml`: `HBS.Data.DictionaryStore`1` (CustomUnits vehicle salvage).
+    - `ModTekNoInliningInjector.JwTweaks.xml`: `BattleTech.Save.Core.SaveBlock`1` and
       `BattleTech.Save.Core.MultiReadSaveBlock`1` (JwTweaks save format).
-    - `ModTekPatchGuardInjector.CustomAmmoCategories.xml` and
-      `ModTekPatchGuardInjector.CustomLocalization.xml`: the same
+    - `ModTekNoInliningInjector.CustomAmmoCategories.xml` and
+      `ModTekNoInliningInjector.CustomLocalization.xml`: the same
       `BattleTech.Data.DataManager/StringDataLoadRequest`1` entry in each file, differing only by mod name/comment;
       overlapping files are cumulative.
-    - `ModTekPatchGuardInjector.MissionControl.xml`: `BattleTech.Assetbundles.AssetBundleManager.GetAssetFromBundle`
+    - `ModTekNoInliningInjector.MissionControl.xml`: `BattleTech.Assetbundles.AssetBundleManager.GetAssetFromBundle`
       (MissionControl, ARM64 / without shared-generic dispatcher).
   - Action: keep these compatibility configs fork/pack-owned; upstream retains only the `*.Example.xml` templates.
 - Shimmer plugins:
@@ -100,7 +100,7 @@ Feature-based list, newest first; no commit/PR references.
   - can be implementing using new shimming framework
   - mod specific fixes are not supposed to be implemented in ModTek
 - `NoInlining` fixes:
-  - Mod specific fixes should all be done outside ModTek via ModTekPatchGuardInjector
+  - Mod specific fixes should all be done outside ModTek via ModTekNoInliningInjector
 - MonoMod.Core fixes:
   - What: Local MonoMod.Core 1.3.6 workarounds for the CoreCLR allocator spin and SELinux writable-copy issue.
   - Action: help HarmonyX upgrade to a MonoMod version that includes these fixes.

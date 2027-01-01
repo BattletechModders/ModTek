@@ -1,17 +1,17 @@
 using System.Xml.Serialization;
 
-namespace ModTekPatchGuardInjector;
+namespace ModTekNoInliningInjector;
 
 // XmlSerializer requires these classes to be public
 
-[XmlRoot(ElementName = "ModTekPatchGuardInjector")]
-public class PatchGuardConfig
+[XmlRoot(ElementName = "ModTekNoInliningInjector")]
+public class NoInliningConfig
 {
-    [XmlElement(ElementName = "GuardMember")]
-    public GuardMember[] GuardMember = [];
+    [XmlElement(ElementName = "NoInliningTarget")]
+    public NoInliningTarget[] NoInliningTarget = [];
 }
 
-public class GuardMember
+public class NoInliningTarget
 {
     [XmlAttribute("InAssembly")]
     public string InAssembly;
@@ -20,7 +20,7 @@ public class GuardMember
     [XmlAttribute("ToType")]
     public string ToType;
 
-    // Optional method name; when omitted, all methods with a body on ToType are guarded.
+    // Optional method name; when omitted, all methods with a body on ToType get NoInlining applied.
     [XmlAttribute("Name")]
     public string Name;
 

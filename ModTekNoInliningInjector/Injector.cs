@@ -5,11 +5,11 @@ using System.Linq;
 using System.Xml.Serialization;
 using Mono.Cecil;
 
-namespace ModTekPatchGuardInjector;
+namespace ModTekNoInliningInjector;
 
-// Guards configured game methods with NoInlining + AggressiveOptimization before load so CoreCLR tiered
+// Applies NoInlining + AggressiveOptimization to configured game methods before load so CoreCLR tiered
 // compilation and inlining do not drop their Harmony patches on targets the existing HarmonyPatch prescanner
-// cannot cover. Every ModTekPatchGuardInjector.*.xml in the injector folder is processed in sorted order;
+// cannot cover. Every ModTekNoInliningInjector.*.xml in the injector folder is processed in sorted order;
 // entries accumulate, so duplicate and overlapping targets are fine.
 internal static class Injector
 {
@@ -17,31 +17,31 @@ internal static class Injector
     {
         if (Environment.Version.Major < 5)
         {
-            Console.WriteLine("Skipping ModTekPatchGuardInjector: not running on CoreCLR");
+            Console.WriteLine("Skipping ModTekNoInliningInjector: not running on CoreCLR");
             return;
         }
 
         var baseDirectory = Path.GetDirectoryName(typeof(Injector).Assembly.Location);
-        var files = Directory.GetFiles(baseDirectory, "ModTekPatchGuardInjector.*.xml");
+        var files = Directory.GetFiles(baseDirectory, "ModTekNoInliningInjector.*.xml");
         Array.Sort(files, StringComparer.Ordinal);
         if (files.Length == 0)
         {
-            Console.WriteLine($"No `ModTekPatchGuardInjector.*.xml` files found in `{baseDirectory}`");
+            Console.WriteLine($"No `ModTekNoInliningInjector.*.xml` files found in `{baseDirectory}`");
             return;
         }
 
-        var serializer = new XmlSerializer(typeof(PatchGuardConfig));
+        var serializer = new XmlSerializer(typeof(NoInliningConfig));
         var assemblies = new Dictionary<string, AssemblyDefinition>(StringComparer.Ordinal);
         foreach (var file in files)
         {
             var fileName = Path.GetFileName(file);
-            Console.WriteLine($"Processing patch guard entries in `{fileName}`");
+            Console.WriteLine($"Processing NoInlining targets in `{fileName}`");
 
-            PatchGuardConfig config;
+            NoInliningConfig config;
             try
             {
                 using var reader = new StreamReader(file);
-                config = (PatchGuardConfig)serializer.Deserialize(reader);
+                config = (NoInliningConfig)serializer.Deserialize(reader);
             }
             catch (Exception e)
             {
@@ -49,19 +49,19 @@ internal static class Injector
                 continue;
             }
 
-            if (config?.GuardMember is not { Length: > 0 })
+            if (config?.NoInliningTarget is not { Length: > 0 })
             {
                 continue;
             }
 
-            foreach (var entry in config.GuardMember)
+            foreach (var entry in config.NoInliningTarget)
             {
                 ApplyEntry(resolver, assemblies, entry);
             }
         }
     }
 
-    private static void ApplyEntry(IAssemblyResolver resolver, Dictionary<string, AssemblyDefinition> assemblies, GuardMember entry)
+    private static void ApplyEntry(IAssemblyResolver resolver, Dictionary<string, AssemblyDefinition> assemblies, NoInliningTarget entry)
     {
         if (string.IsNullOrWhiteSpace(entry.ToType) || entry.ToType.StartsWith("example", StringComparison.OrdinalIgnoreCase))
         {
@@ -70,7 +70,7 @@ internal static class Injector
 
         if (string.IsNullOrWhiteSpace(entry.InAssembly))
         {
-            Console.WriteLine($"GuardMember missing InAssembly; skipping {entry}");
+            Console.WriteLine($"NoInliningTarget missing InAssembly; skipping {entry}");
             return;
         }
 
@@ -103,7 +103,7 @@ internal static class Injector
             }
             foreach (var method in methods)
             {
-                Guard(method, entry);
+                ApplyNoInlining(method, entry);
             }
             return;
         }
@@ -116,15 +116,15 @@ internal static class Injector
         }
         foreach (var method in typeMethods)
         {
-            Guard(method, entry);
+            ApplyNoInlining(method, entry);
         }
     }
 
-    private static void Guard(MethodDefinition method, GuardMember entry)
+    private static void ApplyNoInlining(MethodDefinition method, NoInliningTarget entry)
     {
         // not in older Cecil enums
         const MethodImplAttributes AggressiveOptimization = (MethodImplAttributes)0x200;
-        Console.WriteLine($"Guarding Harmony patch target {method.DeclaringType?.FullName}.{method.Name} from `{entry}`");
+        Console.WriteLine($"Applying NoInlining to {method.DeclaringType?.FullName}.{method.Name} from `{entry}`");
         method.ImplAttributes |= MethodImplAttributes.NoInlining | AggressiveOptimization;
     }
 }
