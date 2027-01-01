@@ -27,9 +27,9 @@ internal static class AssemblyUtils
             if (!assembly.IsDynamic)
             {
                 var raw = assembly.GetLoadedLocation();
-                actualPath = string.IsNullOrWhiteSpace(raw) ? null : FileUtils.GetRelativePath(raw);
+                actualPath = string.IsNullOrWhiteSpace(raw) ? null : FormatLocation(raw);
             }
-            var location = string.IsNullOrWhiteSpace(assembly.Location) ? null : FileUtils.GetRelativePath(assembly.Location);
+            var location = string.IsNullOrWhiteSpace(assembly.Location) ? null : FormatLocation(assembly.Location);
 
             var formatted = "";
             if (location == null || Path.GetFileNameWithoutExtension(location) != name)
@@ -55,5 +55,11 @@ internal static class AssemblyUtils
             // ignored
         }
         return name;
+    }
+
+    // Mono/Unity can report fake non-filesystem locations such as data-0x...
+    private static string FormatLocation(string raw)
+    {
+        return Path.IsPathRooted(raw) ? FileUtils.GetRelativePath(raw) : raw;
     }
 }

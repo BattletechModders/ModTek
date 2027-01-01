@@ -246,8 +246,8 @@ internal class ShimmedAssemblyCache
     private static void EmbedLocationMetadata(AssemblyDefinition assemblyDefinition, string originalAbsolutePath, string shimmedAbsolutePath)
     {
         var module = assemblyDefinition.MainModule;
-        var originalRelative = FileUtils.GetRealRelativePath(originalAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
-        var shimmedRelative = FileUtils.GetRealRelativePath(shimmedAbsolutePath, Paths.BaseDirectory).Replace('\\', '/');
+        var originalRelative = FileUtils.GetRelativePath(originalAbsolutePath);
+        var shimmedRelative = FileUtils.GetRelativePath(shimmedAbsolutePath);
 
         var attrTypeName = typeof(ModTekInternalShimmedLocationAttribute).FullName;
         for (var i = assemblyDefinition.CustomAttributes.Count - 1; i >= 0; i--)

@@ -9,50 +9,64 @@ namespace ModTek.Common.Utils;
 
 internal static class FileUtils
 {
-    // this is more an informative path that works for diagnosing issues
-    internal static string GetRelativePath(string path)
+    // returns the relative path relative to the game's base directory using Unix path separators
+    internal static string GetRelativePath(string absolutePath)
     {
         try
         {
-            return new Uri(Paths.BaseDirectory).MakeRelativeUri(new Uri(path)).ToString();
+            return GetRealRelativePath(absolutePath, Paths.BaseDirectory).Replace(Path.DirectorySeparatorChar, '/');
         }
         catch
         {
-            return path;
+            return absolutePath;
         }
     }
 
-    // this is the correct relative path with proper directory separators for internal use
+    // returns the relative path relative to basePath, including ../ for outside-base paths
     internal static string GetRealRelativePath(string absolutePath, string basePath)
     {
-        if (!Path.IsPathRooted(absolutePath))
-        {
-            return absolutePath;
-        }
-
         basePath = Path.GetFullPath(basePath);
-        if (basePath.Last() != Path.DirectorySeparatorChar)
+        var fullPath = Path.GetFullPath(absolutePath);
+
+        // fast and quick comparison if absolutePath is below basePath
+        // saves around 300ms to 100ms on big modpacks
         {
-            basePath += Path.DirectorySeparatorChar;
+            var baseLength = basePath.Length;
+            var fullLength = fullPath.Length;
+
+            // basePath already ends with a separator
+            if (baseLength > 0 && basePath[baseLength - 1] == Path.DirectorySeparatorChar)
+            {
+                if (fullLength > baseLength && fullPath.StartsWith(basePath, StringComparison.Ordinal))
+                {
+                    return fullPath[baseLength..];
+                }
+            }
+            // basePath has no trailing separator
+            else if (fullLength > baseLength + 1 && fullPath[baseLength] == Path.DirectorySeparatorChar)
+            {
+                if (fullPath.StartsWith(basePath, StringComparison.Ordinal))
+                {
+                    return fullPath[(baseLength + 1)..];
+                }
+            }
+
+            if (baseLength > 0 && basePath[baseLength - 1] != Path.DirectorySeparatorChar)
+            {
+                basePath += Path.DirectorySeparatorChar;
+            }
         }
 
-        var pathUri = new Uri(Path.GetFullPath(absolutePath), UriKind.Absolute);
-        var rootUri = new Uri(basePath, UriKind.Absolute);
-
-        if (pathUri.Scheme != rootUri.Scheme)
+        // slower fallback that can also make relative paths via ../
         {
-            return absolutePath;
+            var pathUri = new Uri(fullPath, UriKind.Absolute);
+            var rootUri = new Uri(basePath, UriKind.Absolute);
+
+            var relativeUri = rootUri.MakeRelativeUri(pathUri);
+            var relativePath = Uri.UnescapeDataString(relativeUri.ToString());
+
+            return relativePath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
         }
-
-        var relativeUri = rootUri.MakeRelativeUri(pathUri);
-        var relativePath = Uri.UnescapeDataString(relativeUri.ToString());
-
-        if (pathUri.Scheme.Equals("file", StringComparison.OrdinalIgnoreCase))
-        {
-            relativePath = relativePath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
-        }
-
-        return relativePath;
     }
 
     private static readonly string[] IGNORE_LIST =
