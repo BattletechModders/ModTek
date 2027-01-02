@@ -106,9 +106,6 @@ public static partial class ModTek
         try
         {
             Log.Main.Info?.Log("Applying ModTek harmony patches");
-            // Open the vanilla MDD before MDD_DB_PATH is redirected to the not yet created .modtek copy. Mono ran this
-            // static constructor when it JIT-compiled Start; CoreCLR runs it lazily, i.e. after the patches.
-            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(MetadataDatabase).TypeHandle);
             CoreClrNoInliningHarmonyWrapperFix.Install();
             Harmony.CreateAndPatchAll(typeof(ModTek).Assembly, "io.github.mpstark.ModTek");
         }
@@ -117,17 +114,15 @@ public static partial class ModTek
             throw new Exception("PATCHING FAILED!", e);
         }
 
-        if (Enabled == false)
+        if (!Enabled)
         {
             Log.Main.Info?.Log("ModTek not enabled");
+            MetadataDatabase.ReloadFromDisk();
             FinishAndCleanup();
             return;
         }
 
-        {
-            var version = MetadataDatabase.Instance.ExecuteScalar<string>("select sqlite_version();");
-            Log.Main.Info?.Log("SQLite version " + version);
-        }
+        Log.Main.Info?.Log("SQLite version " + Mono.Data.Sqlite.SqliteConnection.SQLiteVersion);
 
         LoadUsingProgressPanel();
     }

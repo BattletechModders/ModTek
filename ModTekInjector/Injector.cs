@@ -20,6 +20,7 @@ internal static class Injector
         var game = resolver.Resolve(new AssemblyNameReference("Assembly-CSharp", null), new ReaderParameters { ReadWrite = true });
         var modtek = resolver.Resolve(new AssemblyNameReference("ModTek", null));
         InjectCall(game, modtek);
+        PreventMetadataDatabaseAutoInit(game);
     }
 
     private static void InjectCall(AssemblyDefinition game, AssemblyDefinition modtek)
@@ -80,5 +81,36 @@ internal static class Injector
         );
 
         hookMethod.Body.GetILProcessor().InsertAfter(existingInstruction, modTekInitInstruction);
+    }
+
+    // skip loading the MDDB implicitly when the MDDB instance is created
+    // can now be explicitly loaded using ReloadFromDisk()
+    // avoid loading the MDDB unnecessarily twice
+    private static void PreventMetadataDatabaseAutoInit(AssemblyDefinition game)
+    {
+        Console.WriteLine("Move call into Init() from MetadataDatabase ctor into ReloadFromDisk()");
+
+        var type = game.MainModule.GetType("BattleTech.Data.MetadataDatabase");
+
+        var initCall = type.Methods
+            .First(m => m.Name == ".ctor")
+            .Body.Instructions
+            .First(i => i.OpCode == OpCodes.Call && ((MethodReference)i.Operand).Name == "Init");
+        var initRef = (MethodReference)initCall.Operand;
+        // .ctor: ldarg.0; call Init() -> nop both so stack and exception handler boundaries stay valid
+        initCall.OpCode = OpCodes.Nop;
+        initCall.Operand = null;
+        initCall.Previous.OpCode = OpCodes.Nop;
+        initCall.Previous.Operand = null;
+
+        var reloadFromDisk = type.Methods.First(m => m.Name == "ReloadFromDisk");
+        var storeInstance = reloadFromDisk.Body.Instructions
+            .First(i => i.OpCode == OpCodes.Newobj)
+            .Next;
+        var instanceField = (FieldReference)storeInstance.Operand;
+        var il = reloadFromDisk.Body.GetILProcessor();
+        var loadInstance = Instruction.Create(OpCodes.Ldsfld, instanceField);
+        il.InsertAfter(storeInstance, loadInstance);
+        il.InsertAfter(loadInstance, Instruction.Create(OpCodes.Call, initRef));
     }
 }
