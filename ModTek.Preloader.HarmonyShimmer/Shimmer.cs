@@ -7,7 +7,7 @@ namespace ModTek.Preloader.HarmonyShimmer;
 
 public static class Shimmer
 {
-    // keep in sync with ModTek.Preloader.Platform.CoreCLR10/Harmony12X/CoreClrInliningPrescanner.cs
+    // keep in sync with ModTek.Preloader.Platform.CoreCLR10/CoreClrNoInliningHarmonyAttributeScanner.cs
     private static readonly HarmonyShimVersion[] SupportedVersions =
     [
         // older harmony, only used by few mods

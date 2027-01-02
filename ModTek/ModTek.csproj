@@ -25,7 +25,7 @@
     <Publicize Include="UnityEngine.CoreModule" IncludeCompilerGeneratedMembers="false" />
     <!-- Access JsonPath internals used by AdvJSONMerge -->
     <Publicize Include="Newtonsoft.Json" MemberPattern="^Newtonsoft\.Json\.Linq\.JsonPath\." />
-    <!-- Member-level publicize for CoreClrInliningFix to hook HarmonyLib.PatchFunctions.UpdateWrapper without reflection -->
+    <!-- Member-level publicize for CoreClrNoInliningHarmonyWrapperFix to hook HarmonyLib.PatchFunctions.UpdateWrapper without reflection -->
     <Publicize Include="0Harmony:HarmonyLib.PatchFunctions.UpdateWrapper" />
   </ItemGroup>
 

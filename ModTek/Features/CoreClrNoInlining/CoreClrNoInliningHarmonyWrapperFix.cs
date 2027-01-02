@@ -3,17 +3,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
 using System.Reflection.Emit;
-using HarmonyLib;
 using ModTek.Common;
-using ModTek.Util;
 using MonoMod.Core.Platforms;
 
-namespace ModTek.Features.CoreClrInlining;
+namespace ModTek.Features.CoreClrNoInlining;
 
-// Tracks Harmony wrapper builds during mod loading on CoreCLR so imperative/dynamic patches
+// Tracks Harmony patch wrapper builds during mod loading on CoreCLR so imperative/dynamic patches
 // where a caller was patched before its callee can be surgically rebuilt after FinishedLoadingMods.
-// Declarative [HarmonyPatch] targets are pre-marked earlier by CoreClrInliningPrescanner in the preloader.
-internal static class CoreClrInliningFix
+// Declarative [HarmonyPatch] targets are pre-marked earlier by
+// CoreClrNoInliningHarmonyAttributeMarker in the preloader.
+internal static class CoreClrNoInliningHarmonyWrapperFix
 {
     private static readonly Dictionary<MethodBase, int> FirstPatchSeq = new();
     private static readonly Dictionary<MethodBase, int> LastBuildSeq = new();
@@ -66,7 +65,7 @@ internal static class CoreClrInliningFix
                     continue;
                 }
 
-                if (CoreClrInliningState.PreMarkedMethods.Contains(callee))
+                if (CoreClrNoInliningState.PreMarkedMethods.ContainsKey(callee))
                 {
                     skippedPreMarkedPairs++;
                     continue;
@@ -111,15 +110,15 @@ internal static class CoreClrInliningFix
                 catch (Exception e)
                 {
                     failed++;
-                    Log.Main.Warning?.Log($"CoreClrInliningFix: Failed to rebuild caller {caller.DeclaringType?.FullName}.{caller.Name}.", e);
+                    Log.Main.Warning?.Log($"CoreClrNoInlining: Failed to rebuild caller {caller.DeclaringType?.FullName}.{caller.Name}.", e);
                 }
             }
         }
 
-        CoreClrInliningState.PreMarkedMethods.Clear();
+        CoreClrNoInliningState.PreMarkedMethods.Clear();
         sw.Stop();
         Log.Main.Info?.Log(
-            $"CoreClrInliningFix: Checked {checkedCallers} patched caller(s), rebuilt {rebuilt} affected caller(s)" +
+            $"CoreClrNoInlining: Checked {checkedCallers} patched caller(s), rebuilt {rebuilt} affected caller(s)" +
             (failed > 0 ? $" ({failed} failed)" : string.Empty) +
             $", marked {newlyDisabled} un-prescanned callee(s), skipped {skippedPreMarkedPairs} pre-marked pair(s) ({sw.ElapsedMilliseconds} ms)."
         );
@@ -127,11 +126,7 @@ internal static class CoreClrInliningFix
 
     private static bool TryDisableInlining(MethodBase method)
     {
-        if (method == null
-            || method.IsAbstract
-            || method.IsGenericMethodDefinition
-            || method.DeclaringType?.IsGenericTypeDefinition == true
-            || !CoreClrInliningState.PreMarkedMethods.Add(method))
+        if (!CoreClrNoInliningState.TryMark(method))
         {
             return false;
         }
@@ -142,7 +137,7 @@ internal static class CoreClrInliningFix
         }
         catch (Exception e)
         {
-            Log.Main.Warning?.Log($"CoreClrInliningFix: TryDisableInlining failed for {method.DeclaringType?.FullName}.{method.Name}.", e);
+            Log.Main.Warning?.Log($"CoreClrNoInlining: TryDisableInlining failed for {method.DeclaringType?.FullName}.{method.Name}.", e);
             return false;
         }
     }
@@ -176,6 +171,11 @@ internal static class CoreClrInliningFix
     {
         try
         {
+            if (FastDirectCallReader.TryRead(original, out var directCalls))
+            {
+                return directCalls;
+            }
+
             var instructions = PatchProcessor.ReadMethodBody(original);
             if (instructions == null)
             {

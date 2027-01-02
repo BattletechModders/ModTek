@@ -6,7 +6,7 @@ using BattleTech.Data;
 using ModTek.Features.AssembliesLoader;
 using ModTek.Features.CustomDebugSettings;
 using ModTek.Features.CustomSoundBankDefs;
-using ModTek.Features.CoreClrInlining;
+using ModTek.Features.CoreClrNoInlining;
 using ModTek.Features.Logging;
 using ModTek.Features.Manifest;
 using ModTek.Features.Manifest.Mods;
@@ -109,7 +109,7 @@ public static partial class ModTek
             // Open the vanilla MDD before MDD_DB_PATH is redirected to the not yet created .modtek copy. Mono ran this
             // static constructor when it JIT-compiled Start; CoreCLR runs it lazily, i.e. after the patches.
             System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(MetadataDatabase).TypeHandle);
-            CoreClrInliningFix.Install();
+            CoreClrNoInliningHarmonyWrapperFix.Install();
             Harmony.CreateAndPatchAll(typeof(ModTek).Assembly, "io.github.mpstark.ModTek");
         }
         catch (Exception e)
@@ -151,7 +151,7 @@ public static partial class ModTek
         yield return new ProgressReport(1, sliderText, "", true);
         Log.Main.Info?.Log(sliderText);
         ModDefsDatabase.FinishedLoadingMods();
-        CoreClrInliningFix.RebuildAffectedCallers();
+        CoreClrNoInliningHarmonyWrapperFix.RebuildAffectedCallers();
     }
 
     internal static IEnumerator<ProgressReport> HarmonySummaryAndFinish()

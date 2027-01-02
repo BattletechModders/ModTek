@@ -65,7 +65,7 @@ internal class CoreClrPlatform : IPreloaderPlatform
     public void RegisterShimPatches()
     {
         CoreClrShimPatches.Register(_resolver);
-        CoreClrInliningPrescanner.Setup();
+        CoreClrNoInliningHarmonyAttributeMarker.Setup();
     }
 
     public Assembly LoadIntoDefaultContext(string file, bool applyShim = true)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Reflection;
+using ModTek.Preloader.Utils;
 
 namespace ModTek.Preloader.AssemblyResolution;
 
@@ -29,6 +30,10 @@ internal sealed class AssemblyBasedirLookup
             string name;
             try
             {
+                if (!PeUtils.HasManagedMetadata(path))
+                {
+                    continue;
+                }
                 name = AssemblyName.GetAssemblyName(path).Name;
             }
             catch (Exception e)

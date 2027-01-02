@@ -24,7 +24,7 @@ Preload lookup order, the first assembly load with the same name wins:
 
 ## ModTekNoInliningInjector
 
-`CoreClrInliningPrescanner` reads `HarmonyPatch` attributes from mods to prevent CoreCLR inlining,
+`CoreClrNoInliningHarmonyAttributeScanner` reads `HarmonyPatch` attributes from mods to prevent CoreCLR inlining,
 but not all harmonypatches are detected, e.g. due to TargetMethod dynamic patch targeting.
 
 `ModTekNoInliningInjector` applies `NoInlining` and `AggressiveOptimization` to configured
