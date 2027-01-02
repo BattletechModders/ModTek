@@ -1,9 +1,7 @@
-using System.IO;
 using System.Linq;
 using BattleTech.Data;
 using HBS.Collections;
 using ModTek.Features.CustomResources;
-using ModTek.Features.Manifest.BTRL;
 using Newtonsoft.Json;
 
 namespace ModTek.Features.CustomTags;
@@ -18,35 +16,29 @@ internal static class CustomTagFeature
         );
     }
 
-    internal static void ProcessTags()
+    internal static void ProcessEntry(InternalCustomResourceType type, string json)
     {
-        var customTags = BetterBTRL.Instance.AllEntriesOfType(InternalCustomResourceType.CustomTag.ToString());
-        Log.Main.Info?.LogIf(customTags.Length > 0, "Processing CustomTags:");
-        foreach (var entry in customTags)
+        switch (type)
         {
-            AddOrUpdateTag(entry.FilePath);
-        }
-
-        var customTagSets = BetterBTRL.Instance.AllEntriesOfType(InternalCustomResourceType.CustomTagSet.ToString());
-        Log.Main.Info?.LogIf(customTagSets.Length > 0, "Processing CustomTagSets:");
-        foreach (var entry in customTagSets)
-        {
-            AddOrUpdateTagSet(entry.FilePath);
+            case InternalCustomResourceType.CustomTag:
+                AddOrUpdateTag(json);
+                break;
+            case InternalCustomResourceType.CustomTagSet:
+                AddOrUpdateTagSet(json);
+                break;
         }
     }
 
-    private static void AddOrUpdateTag(string pathToFile)
+    private static void AddOrUpdateTag(string fileContents)
     {
-        var fileContents = File.ReadAllText(pathToFile);
         var customTag = JsonConvert.DeserializeObject<CustomTag>(fileContents);
 
         var customTagMDD = customTag.ToTagMDD();
         MetadataDatabase.Instance.AddOrUpdate(customTagMDD);
     }
 
-    private static void AddOrUpdateTagSet(string pathToFile)
+    private static void AddOrUpdateTagSet(string fileContents)
     {
-        var fileContents = File.ReadAllText(pathToFile);
         var customTagSet = JsonConvert.DeserializeObject<CustomTagSet>(fileContents);
 
         var tagSet_MDD = MetadataDatabase.Instance.Query<TagSet_MDD>(

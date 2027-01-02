@@ -3,15 +3,12 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using BattleTech;
 using BattleTech.Data;
 using ModTek.Common.Utils;
 using ModTek.Features.CustomTags;
-using ModTek.Features.Manifest.BTRL;
 using ModTek.Misc;
 using ModTek.UI;
 using CacheDB = System.Collections.Generic.Dictionary<ModTek.Features.Manifest.CacheKey, ModTek.Features.Manifest.FileVersionTuple>;
-using CacheKeyValue = System.Collections.Generic.KeyValuePair<ModTek.Features.Manifest.CacheKey, ModTek.Features.Manifest.FileVersionTuple>;
 
 namespace ModTek.Features.Manifest.MDD;
 
@@ -24,10 +21,11 @@ internal class MDDBCache
     private static string ModMDDBPath => FilePaths.ModMDDBPath;
 
     private CacheDB CachedItems { get; }
-    internal static bool SaveMDDB;
+    private List<DataAddendumCacheEntry> CachedAddendums { get; set; }
+    private readonly MDDBCacheIndexer indexer = new();
 
     private bool hasChanges;
-    private void SetHasChangedAndRemoveIndex()
+    private void MarkCacheDirty()
     {
         if (!hasChanges) // remove existing cache on first invalidation
         {
@@ -48,6 +46,7 @@ internal class MDDBCache
                 if (cacheFile.Version == MDDBCacheFile.CurrentVersion)
                 {
                     CachedItems = cacheFile.Items.ToDictionary(kv => kv.Key, kv => kv.Value);
+                    CachedAddendums = cacheFile.Addendums;
                     MetadataDatabase.ReloadFromDisk();
                     Log.Main.Info?.Log("MDDBCache: Loaded.");
                     return;
@@ -60,6 +59,7 @@ internal class MDDBCache
         }
 
         CachedItems = new CacheDB();
+        CachedAddendums = [];
         Reset();
     }
 
@@ -72,17 +72,18 @@ internal class MDDBCache
         // create a new one if it doesn't exist or couldn't be added
         Log.Main.Info?.Log("MDDBCache: Copying over DB and rebuilding cache.");
         CachedItems.Clear();
+        CachedAddendums.Clear();
         MetadataDatabase.ReloadFromDisk();
         CustomTagFeature.ApplyMissingIndexes();
     }
 
     private readonly Stopwatch saveSW = new();
-    internal void Save()
+    private void Save()
     {
         try
         {
             saveSW.Restart();
-            if (!hasChanges && !SaveMDDB)
+            if (!hasChanges)
             {
                 Log.Main.Info?.Log("MDDBCache: No changes detected, skipping save.");
                 return;
@@ -93,7 +94,11 @@ internal class MDDBCache
 
             if (hasChanges)
             {
-                ModTekCacheStorage.WriteTo(new MDDBCacheFile { Items = CachedItems.ToList() }, PersistentFilePath);
+                ModTekCacheStorage.WriteTo(new MDDBCacheFile
+                {
+                    Items = CachedItems.ToList(),
+                    Addendums = CachedAddendums.ToList()
+                }, PersistentFilePath);
                 Log.Main.Info?.Log($"MDDBCache: Saved to {PersistentFilePath}.");
                 hasChanges = false;
             }
@@ -109,60 +114,29 @@ internal class MDDBCache
         }
     }
 
-    private readonly Stopwatch sw = new();
-    internal void CacheUpdate(VersionManifestEntry entry)
-    {
-        if (IsIgnored(entry, out var key))
-        {
-            return;
-        }
-
-        var json = ModsManifest.GetText(entry);
-        if (json == null)
-        {
-            Log.Main.Info?.Log($"MDDBCache: Error trying to get json for {entry.ToShortString()}");
-            return;
-        }
-
-        SetHasChangedAndRemoveIndex();
-        sw.Start();
-        try
-        {
-            Log.Main.Info?.Log($"MDDBCache: Indexing {entry.ToShortString()}");
-            MDDBIndexer.InstantiateResourceAndUpdateMDDB(entry, json);
-            if (!entry.IsVanillaOrDlc())
-            {
-                CachedItems[key] = FileVersionTuple.From(entry);
-            }
-        }
-        catch (Exception e)
-        {
-            // keep it out of the cache, so indexing is tried again on the next start,
-            // e.g. a contract fails as long as the mod adding its contract type doesn't load
-            CachedItems.Remove(key);
-            Log.Main.Info?.Log($"MDDBCache: Exception when indexing {entry.ToShortString()}", e);
-        }
-        sw.Stop();
-        Log.Main.Info?.LogIfSlow(sw, "InstantiateResourceAndUpdateMDDB", 10000); // every 10s log total and reset
-    }
-
-    private readonly HashSet<CacheKey> IgnoredItems = new();
-
     internal void AddToNotIndexable(ModEntry entry)
     {
-        if (!BTConstants.MDDBTypes.Contains(entry.Type))
+        indexer.AddToNotIndexable(entry);
+    }
+
+    private void ApplyAddendums(AddendumCacheUpdate update)
+    {
+        if (!update.HasWork)
         {
+            if (update.Addendums.Count > 0)
+            {
+                AddendumUtils.RefreshCachedEnumerations(update.Addendums);
+            }
             return;
         }
 
-        var key = new CacheKey(entry);
-        IgnoredItems.Add(key);
-    }
-
-    private bool IsIgnored(VersionManifestEntry entry, out CacheKey key)
-    {
-        key = new CacheKey(entry);
-        return IgnoredItems.Contains(key);
+        var (changed, failed) = AddendumUtils.ProcessDataAddendums(update.Addendums);
+        var newCache = update.BuildCache(failed);
+        if (changed || !CachedAddendums.SequenceEqual(newCache))
+        {
+            MarkCacheDirty();
+        }
+        CachedAddendums = newCache;
     }
 
     internal IEnumerable<ProgressReport> BuildCache()
@@ -170,76 +144,109 @@ internal class MDDBCache
         var sliderText = "Building MDDB Cache";
         yield return new ProgressReport(0, sliderText, "", true);
 
-        var rebuildIndex = false;
-        var reindexResources = new HashSet<CacheKey>();
-
-        // find entries missing in cache
-        foreach (var type in BTConstants.MDDBTypes.OrderBy(x => x))
+        var addendumUpdate = AddendumCache.PrepareUpdate(CachedAddendums);
+        var plan = MDDBCachePlanner.Plan(
+            CachedItems,
+            indexer.IsIgnored,
+            addendumUpdate.NeedsRebuild
+        );
+        if (plan.NeedsRebuild)
         {
-            foreach (var manifestEntry in BetterBTRL.Instance.AllEntriesOfType(type).OrderBy(x => x.Id))
-            {
-                if (IsIgnored(manifestEntry, out var key))
-                {
-                    continue;
-                }
-
-                // see if it is already cached
-                if (CachedItems.TryGetValue(key, out var cachedEntry))
-                {
-                    cachedEntry.CacheHit = true;
-
-                    if (!cachedEntry.Contains(manifestEntry))
-                    {
-                        Log.Main.Info?.Log($"MDDBCache: {key} outdated in cache.");
-                        CachedItems.Remove(key);
-                        reindexResources.Add(key);
-                    }
-                }
-                else if (!manifestEntry.IsVanillaOrDlc())
-                {
-                    Log.Main.Info?.Log($"MDDBCache: {key} missing in cache.");
-                    reindexResources.Add(key);
-                }
-            }
-        }
-
-        // find entries that shouldn't be in cache (anymore)
-        foreach (var kv in CachedItems)
-        {
-            if (!kv.Value.CacheHit)
-            {
-                Log.Main.Info?.Log($"MDDBCache: {kv.Key} left over in cache.");
-                rebuildIndex = true;
-            }
-        }
-
-        if (rebuildIndex)
-        {
-            Log.Main.Info?.Log("MDDBCache: Rebuilding.");
             Reset();
-            reindexResources.Clear();
-            foreach (var type in BTConstants.MDDBTypes)
+            MarkCacheDirty();
+            addendumUpdate = AddendumCache.PrepareUpdate(CachedAddendums);
+        }
+        else
+        {
+            foreach (var key in plan.KeysToRemove)
             {
-                foreach (var entry in BetterBTRL.Instance.AllEntriesOfType(type))
+                CachedItems.Remove(key);
+            }
+        }
+
+        var prefetchedTexts = Array.Empty<string>();
+        if (plan.EntriesToIndex.Count > 0)
+        {
+            yield return new ProgressReport(0, sliderText, $"Reading {plan.EntriesToIndex.Count} definition(s)", true);
+            prefetchedTexts = MDDBCacheIndexer.PrefetchJson(plan.EntriesToIndex);
+        }
+
+        var hasDbWork = addendumUpdate.HasWork
+            || plan.EntriesToIndex.Count > 0;
+        var transactionOpen = false;
+        var transactionCompleted = false;
+        var commitFailed = false;
+        if (hasDbWork)
+        {
+            try
+            {
+                MetadataDatabase.Instance.Execute("BEGIN TRANSACTION");
+                transactionOpen = true;
+            }
+            catch (Exception e)
+            {
+                Log.Main.Warning?.Log("MDDBCache: Couldn't begin a batch transaction, indexing without one", e);
+            }
+        }
+
+        try
+        {
+            ApplyAddendums(addendumUpdate);
+
+            var countCurrent = 0;
+            var countMax = (float)plan.EntriesToIndex.Count;
+            for (var index = 0; index < plan.EntriesToIndex.Count; index++)
+            {
+                var (key, entry) = plan.EntriesToIndex[index];
+                yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{key.Type}\n{key.Id}");
+                if (indexer.TryIndex(entry, prefetchedTexts[index], out var indexedKey))
                 {
                     if (!entry.IsVanillaOrDlc())
                     {
-                        reindexResources.Add(new CacheKey(entry));
+                        MarkCacheDirty();
+                        CachedItems[indexedKey] = FileVersionTuple.From(entry);
+                    }
+                }
+                else if (CachedItems.Remove(indexedKey))
+                {
+                    MarkCacheDirty();
+                }
+            }
+            transactionCompleted = true;
+        }
+        finally
+        {
+            if (transactionOpen)
+            {
+                if (transactionCompleted)
+                {
+                    try
+                    {
+                        MetadataDatabase.Instance.Execute("COMMIT");
+                    }
+                    catch (Exception e)
+                    {
+                        commitFailed = true;
+                        Log.Main.Error?.Log("MDDBCache: Failed committing batch transaction, not saving so that the next start tries again", e);
+                    }
+                }
+                else
+                {
+                    try
+                    {
+                        MetadataDatabase.Instance.Execute("ROLLBACK");
+                    }
+                    catch (Exception)
+                    {
+                        // SQLite already rolled back by itself on errors such as disk full
                     }
                 }
             }
         }
 
-        CustomTagFeature.ProcessTags(); // TODO add change detection
-        AddendumUtils.ProcessDataAddendums(); // TODO add change detection
-
-        var countCurrent = 0;
-        var countMax = (float)reindexResources.Count;
-        foreach (var key in reindexResources)
+        if (commitFailed)
         {
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{key.Type}\n{key.Id}");
-            var entry = BetterBTRL.Instance.EntryByIDAndType(key.Id, key.Type);
-            CacheUpdate(entry);
+            yield break;
         }
 
         yield return new ProgressReport(1, sliderText, "Saving cache index", true);

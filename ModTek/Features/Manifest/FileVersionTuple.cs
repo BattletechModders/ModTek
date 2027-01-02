@@ -20,9 +20,6 @@ internal class FileVersionTuple : IEquatable<FileVersionTuple>
     [JsonProperty(Required = Required.Always)]
     public DateTime UpdatedOn { get; private set; }
 
-    [JsonIgnore]
-    public bool CacheHit { get; set; } // used during cleanup
-
     internal static FileVersionTuple From(ModEntry entry)
     {
         // path for MergeCache is actually the relative path to the ModsDirectory
@@ -33,6 +30,11 @@ internal class FileVersionTuple : IEquatable<FileVersionTuple>
     {
         // path for MDDBCache is just part of a unique identifier
         return new FileVersionTuple { AssetBundleName = entry.AssetBundleName, Path = entry.GetRawPath(), UpdatedOn = entry.GetUpdatedOnForTracking() };
+    }
+
+    internal static FileVersionTuple FromFile(string path, DateTime updatedOn)
+    {
+        return new FileVersionTuple { AssetBundleName = null, Path = path, UpdatedOn = updatedOn };
     }
 
     public override string ToString()

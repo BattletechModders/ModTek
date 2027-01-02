@@ -3,6 +3,7 @@ using BattleTech.Data;
 using BattleTech.Framework;
 using ModTek.Features.CustomEncounterLayers;
 using ModTek.Features.CustomResources;
+using ModTek.Features.CustomTags;
 
 namespace ModTek.Features.Manifest.MDD;
 
@@ -32,6 +33,10 @@ internal static class MDDBIndexer
                 mddb.UpdateEncounterLayer(encounterLayer);
                 break;
             }
+            case InternalCustomResourceType.CustomTag:
+            case InternalCustomResourceType.CustomTagSet:
+                CustomTagFeature.ProcessEntry(type, json);
+                break;
         }
     }
 

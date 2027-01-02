@@ -31,7 +31,9 @@ internal static class BTConstants
         VanillaMDDBTypes.Select(x => x.ToString())
             .Union(new[]
             {
-                InternalCustomResourceType.EncounterLayer.ToString()
+                InternalCustomResourceType.EncounterLayer.ToString(),
+                InternalCustomResourceType.CustomTag.ToString(),
+                InternalCustomResourceType.CustomTagSet.ToString()
             })
             .ToHashSet();
 

@@ -3,36 +3,81 @@ using System.Collections.Generic;
 using System.IO;
 using BattleTech;
 using BattleTech.Data;
+using ModTek.Common.Utils;
 using ModTek.Features.Manifest.Mods;
+using ModTek.Misc;
 using UnityEngine;
 
 namespace ModTek.Features.Manifest.MDD;
 
 internal static class AddendumUtils
 {
-    public static void ProcessDataAddendums()
+    internal static List<DataAddendumFile> GatherCurrentAddendums()
     {
+        var addendums = new List<DataAddendumFile>();
         foreach (var modDef in ModDefsDatabase.ModsInLoadOrder())
         {
-            Log.Main.Info?.LogIf(modDef.DataAddendumEntries.Count > 0, $"{modDef.QuotedName} DataAddendum:");
-            foreach (var dataAddendumEntry in modDef.DataAddendumEntries)
+            foreach (var addendum in modDef.DataAddendumEntries)
+            {
+                var fullPath = Path.GetFullPath(Path.Combine(modDef.Directory, addendum.Path));
+                var relativePath = FileUtils.GetRealRelativePath(fullPath, FilePaths.ModsDirectory);
+                var updatedOn = File.Exists(fullPath) ? File.GetLastWriteTimeUtc(fullPath) : DateTime.MinValue;
+                addendums.Add(new DataAddendumFile(
+                    modDef.Name,
+                    addendum.Name,
+                    fullPath,
+                    FileVersionTuple.FromFile(relativePath, updatedOn)
+                ));
+            }
+        }
+        return addendums;
+    }
+
+    internal static (bool Changed, HashSet<DataAddendumFile> Failed) ProcessDataAddendums(IReadOnlyList<DataAddendumFile> addendums)
+    {
+        var failed = new HashSet<DataAddendumFile>();
+        var changed = false;
+        foreach (var addendum in addendums)
+        {
+            try
+            {
+                Log.Main.Info?.Log($"\tLoading DataAddendum {addendum.ModName}: {addendum.Name}");
+                if (LoadDataAddendum(addendum.Name, addendum.FilePath))
+                {
+                    changed = true;
+                }
+                Log.Main.Info?.Log($"\tSuccessfully loaded DataAddendum {addendum.Name}");
+            }
+            catch (Exception ex)
+            {
+                failed.Add(addendum);
+                Log.Main.Error?.Log($"\tException caught while processing DataAddendum: {addendum.Name}", ex);
+            }
+        }
+        return (changed, failed);
+    }
+
+    // Ensures C# static Enumeration<T> caches reflect the cached modded MDDB without re-reading JSON or re-saving MDDB.
+    internal static void RefreshCachedEnumerations(IReadOnlyList<DataAddendumFile> addendums)
+    {
+        var refreshed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var addendum in addendums)
+        {
+            if (!string.IsNullOrEmpty(addendum.Name) && refreshed.Add(addendum.Name))
             {
                 try
                 {
-                    Log.Main.Info?.Log($"\tLoading DataAddendum {dataAddendumEntry.Name}");
-                    var filePath = Path.Combine(modDef.Directory, dataAddendumEntry.Path);
-                    LoadDataAddendum(dataAddendumEntry.Name, filePath, ref MDDBCache.SaveMDDB);
-                    Log.Main.Info?.Log($"\tSuccessfully loaded DataAddendum {dataAddendumEntry.Name}");
+                    new DataAddendumWrapper(addendum.Name).RefreshStaticData();
                 }
                 catch (Exception ex)
                 {
-                    Log.Main.Error?.Log($"\tException caught while processing DataAddendum: {dataAddendumEntry.Name}", ex);
+                    Log.Main.Error?.Log($"\tException caught while refreshing cached DataAddendum enumeration: {addendum.Name}", ex);
                 }
             }
         }
     }
 
-    private static void LoadDataAddendum(string enumName, string filePath, ref bool hasMddbChanges)
+    private static bool LoadDataAddendum(string enumName, string filePath)
     {
         var wrapper = new DataAddendumWrapper(enumName);
 
@@ -87,16 +132,16 @@ internal static class AddendumUtils
 
         if (!needFlush)
         {
-            return;
+            return false;
         }
 
-        hasMddbChanges = true;
         wrapper.RefreshStaticData();
         Log.Main.Info?.Log($"\tUpdated values [{enumName}]");
         foreach (var val in wrapper.GetCachedEnumerationValueList())
         {
             Log.Main.Info?.Log($"\t\t{val.Name} ({val.ID})");
         }
+        return true;
     }
 
     private static bool InsertOrUpdateEnumValueInMDDB(EnumValue val)
