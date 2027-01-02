@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using BattleTech;
 using ModTek.Common.Utils;
 using ModTek.Features.Manifest.BTRL;
@@ -122,30 +123,13 @@ internal class MergeCache
         }
     }
 
-    private void CacheUpdate(CacheKey key, MergeCacheEntry queuedEntry)
-    {
-        try
-        {
-            var manifestEntry = BetterBTRL.Instance.EntryByIDAndType(key.Id, key.Type);
-            var content = ModsManifest.GetText(manifestEntry);
-            if (content == null)
-            {
-                return;
-            }
-            SetHasChangedAndRemoveIndex();
-            CachedMerges[key] = queuedEntry;
-            queuedEntry.Merge(content);
-        }
-        catch (Exception e)
-        {
-            Log.Main.Info?.Log($"MergeCache: Couldn't merge {key} as {queuedEntry}", e);
-        }
-    }
-
     private void CacheRemove(CacheKey key, MergeCacheEntry cacheEntry)
     {
-        SetHasChangedAndRemoveIndex();
-        CachedMerges.Remove(key);
+        if (CachedMerges.Remove(key))
+        {
+            SetHasChangedAndRemoveIndex();
+        }
+
         try
         {
             File.Delete(cacheEntry.CachedAbsolutePath);
@@ -156,64 +140,78 @@ internal class MergeCache
         }
     }
 
+    private record struct MergeTarget(
+        CacheKey Key,
+        MergeCacheEntry Entry,
+        VersionManifestEntry Target,
+        bool WasCached
+    )
+    {
+        public bool Succeeded;
+    }
+
     internal IEnumerable<ProgressReport> BuildCache()
     {
         var sliderText = "Building Merge Cache";
         yield return new ProgressReport(0, sliderText, "", true);
 
-        var countCurrent = 0;
-        var countMax = (float)QueuedMerges.Count;
-
-        // find entries missing in cache
-        foreach (var kv in QueuedMerges.OrderBy(kv => kv.Key.Type).ThenBy(kv => kv.Key.Id))
+        var queuedTargets = new List<MergeTarget>();
+        foreach (var (key, queuedEntry) in QueuedMerges.OrderBy(kv => kv.Key.Type).ThenBy(kv => kv.Key.Id))
         {
-            var key = kv.Key;
-            var queuedEntry = kv.Value;
-
-            yield return new ProgressReport(countCurrent++ / countMax, sliderText, $"{key.Type}\n{key.Id}");
-
-            if (CachedMerges.TryGetValue(key, out var cachedEntry))
+            var wasCached = CachedMerges.TryGetValue(key, out var cachedEntry);
+            if (wasCached)
             {
-                cachedEntry.CacheHit = true;
-
-                if (!cachedEntry.Equals(queuedEntry))
+                cachedEntry.IsReferenced = true;
+                // check if existing entry equals queued entry and the cached merged file still exists
+                if (cachedEntry.Equals(queuedEntry) && File.Exists(cachedEntry.CachedAbsolutePath))
                 {
-                    Log.Main.Info?.Log($"MergeCache: {key} outdated in cache.");
-                    CacheUpdate(key, queuedEntry);
+                    continue;
                 }
             }
-            else
+
+            var target = BetterBTRL.Instance.EntryByIDAndType(key.Id, key.Type);
+            queuedTargets.Add(new MergeTarget(key, queuedEntry, target, wasCached));
+        }
+
+        var mergeTargets = queuedTargets.ToArray();
+        if (mergeTargets.Length > 0)
+        {
+            yield return new ProgressReport(0.5f, sliderText, $"Merging {mergeTargets.Length} file(s)", true);
+
+            RunMerges(mergeTargets);
+
+            for (var index = 0; index < mergeTargets.Length; index++)
             {
-                Log.Main.Info?.Log($"MergeCache: {key} missing in cache.");
-                CacheUpdate(key, queuedEntry);
+                ref var mergeTarget = ref mergeTargets[index];
+                var (key, entry, _, _) = mergeTarget;
+                if (mergeTarget.Succeeded)
+                {
+                    SetHasChangedAndRemoveIndex();
+                    CachedMerges[key] = entry;
+                }
+                else
+                {
+                    // avoid stale entry
+                    CacheRemove(key, entry);
+                }
             }
         }
 
         yield return new ProgressReport(1, sliderText, "Cleaning up", true);
 
         // find entries that shouldn't be in cache (anymore)
-        foreach (var kv in CachedMerges.ToList())
+        foreach (var (key, cachedEntry) in CachedMerges.Where(kv => !kv.Value.IsReferenced).ToList())
         {
-            var key = kv.Key;
-            var cachedEntry = kv.Value;
-            if (cachedEntry.CacheHit)
-            {
-                continue;
-            }
-
             Log.Main.Info?.Log($"MergeCache: {key} left over in cache.");
-            CacheRemove(kv.Key, kv.Value);
+            CacheRemove(key, cachedEntry);
         }
 
         yield return new ProgressReport(1, sliderText, "Saving cache index", true);
         Save();
 
         // add merges to the manifest, always only overriding entries that are loaded by the game
-        foreach (var kv in CachedMerges)
+        foreach (var (key, entry) in CachedMerges)
         {
-            var key = kv.Key;
-            var entry = kv.Value;
-
             var manifestEntry = new VersionManifestEntry(
                 key.Id,
                 entry.CachedAbsolutePath,
@@ -223,5 +221,64 @@ internal class MergeCache
             );
             BetterBTRL.Instance.AddMergeManifestEntry(manifestEntry);
         }
+    }
+
+    private static void RunMerges(MergeTarget[] mergeTargets)
+    {
+        // AssetBundle.LoadAsset must run on Unity's main thread; file-backed merges run across worker threads.
+        var preloadedBundleContents = new string[mergeTargets.Length];
+        for (var index = 0; index < mergeTargets.Length; index++)
+        {
+            var target = mergeTargets[index].Target;
+            if (!string.IsNullOrEmpty(target?.AssetBundleName))
+            {
+                preloadedBundleContents[index] = ModsManifest.GetText(target);
+            }
+        }
+
+        Parallel.For(0, mergeTargets.Length, RuntimeUtils.DefaultParallelOptionsForIO(), index =>
+        {
+            ref var mergeTarget = ref mergeTargets[index];
+            var (key, entry, target, wasCached) = mergeTarget;
+            Log.Main.Info?.Log($"MergeCache: {key} {(wasCached ? "outdated" : "missing")} in cache.");
+            if (target == null)
+            {
+                Log.Main.Info?.Log($"MergeCache: Couldn't merge {key} as {entry}", new InvalidOperationException("No manifest entry to merge into"));
+                return;
+            }
+
+            string content;
+            if (!string.IsNullOrEmpty(target.AssetBundleName))
+            {
+                content = preloadedBundleContents[index];
+            }
+            else
+            {
+                try
+                {
+                    content = File.ReadAllText(target.FilePath);
+                }
+                catch (Exception e)
+                {
+                    Log.Main.Warning?.Log($"\t\tCan't read file at path {target.FilePath}", e);
+                    return;
+                }
+            }
+            if (content == null)
+            {
+                return;
+            }
+
+            try
+            {
+                entry.Merge(content);
+                entry.IsReferenced = true;
+                mergeTarget.Succeeded = true;
+            }
+            catch (Exception e)
+            {
+                Log.Main.Info?.Log($"MergeCache: Couldn't merge {key} as {entry}", e);
+            }
+        });
     }
 }

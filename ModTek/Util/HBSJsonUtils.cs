@@ -16,7 +16,10 @@ internal static class HBSJsonUtils
 
     internal static JObject ParseGameJSON(string content, bool log = false)
     {
-        Log.Main.Info?.LogIf(log, "content: " + content);
+        if (log)
+        {
+            Log.Main.Info?.Log("content: " + content);
+        }
 
         try
         {
@@ -28,10 +31,16 @@ internal static class HBSJsonUtils
         }
 
         var commentsStripped = JSONSerializationUtility.StripHBSCommentsFromJSON(content);
-        Log.Main.Info?.LogIf(log, "commentsStripped: " + commentsStripped);
+        if (log)
+        {
+            Log.Main.Info?.Log("commentsStripped: " + commentsStripped);
+        }
 
         var commasAdded = FixHBSJsonCommas(commentsStripped);
-        Log.Main.Info?.LogIf(log, "commasAdded: " + commasAdded);
+        if (log)
+        {
+            Log.Main.Info?.Log("commasAdded: " + commasAdded);
+        }
 
         return JObject.Parse(commasAdded);
     }

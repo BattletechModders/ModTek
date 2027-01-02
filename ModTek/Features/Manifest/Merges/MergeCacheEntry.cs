@@ -27,7 +27,7 @@ internal class MergeCacheEntry : IEquatable<MergeCacheEntry>
     public List<FileVersionTuple> Merges { get; private set; } = new();
 
     [JsonIgnore]
-    public bool CacheHit { get; set; } // used during cleanup
+    public bool IsReferenced { get; set; } // used during cleanup
 
     internal string CachedAbsolutePath => Path.Combine(FilePaths.MergeCacheDirectory, CachedPath);
     private bool IsJsonMerge => FileUtils.IsJson(CachedPath);
@@ -69,7 +69,6 @@ internal class MergeCacheEntry : IEquatable<MergeCacheEntry>
         }
 
         CachedUpdatedOn = DateTime.Now;
-        CacheHit = true;
     }
 
     private void JsonMerge(string originalContent)

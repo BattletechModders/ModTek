@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using ModTek.Common.Utils;
 
 // ReSharper disable once CheckNamespace
 namespace Doorstop;
@@ -60,7 +61,7 @@ class Entrypoint
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RunWithCommon()
     {
-        var isMono = Type.GetType("Mono.Runtime") != null;
+        var isMono = RuntimeUtils.IsMono;
         var platformAssemblyName = isMono ? "ModTek.Preloader.Platform.Mono472" : "ModTek.Preloader.Platform.CoreCLR10";
         var platformTypeName = isMono ? "ModTek.Preloader.Mono472Platform" : "ModTek.Preloader.CoreClrPlatform";
         // Keep this message free of interpolated string handlers: the platform resolver is not installed yet.
